@@ -82,11 +82,11 @@ Proceed without asking when the design document already answers the question.
 
 ## 6. Verify
 
-Do not open a PR on unverified work.
+Do not open a PR on work you could have verified and did not.
 
 - Build cleanly: `idf.py build` for firmware, the project build script for the editor.
 - Exercise the change the way the issue's "Done when" describes it. For firmware that means flashing (over `curl` once development OTA exists) and observing real behaviour on the panel — not just a successful compile.
-- If you cannot verify because the hardware is not reachable, say so explicitly in the PR body. Do not describe unverified work as working.
+- If you cannot verify because the hardware is not reachable, say so explicitly in the PR body. Do not describe unverified work as working. The PR still opens: the maintainer verifies firmware on hardware before merging ([`CONTRIBUTING.md`](../CONTRIBUTING.md#commits-and-pull-requests)).
 
 ## 7. Commit
 
@@ -105,12 +105,14 @@ Message format:
 
 <why the change is needed and what it does, wrapped at 72 columns>
 
-Refs #<issue-number>
+Closes #<issue-number>   (or Refs #<issue-number>)
 ```
 
-Types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `spike`.
+Types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `spike`, with no scope. `Closes` when the change finishes the issue, `Refs` when it does part of it.
 
 ## 8. Open a pull request
+
+With Claude Code, open it with the `create-pr` skill ([`.claude/skills/create-pr/SKILL.md`](../.claude/skills/create-pr/SKILL.md)), which applies this section and the pull request rules in [`CONTRIBUTING.md`](../CONTRIBUTING.md#commits-and-pull-requests); where they disagree, `CONTRIBUTING.md` wins. By hand:
 
 ```bash
 gh pr create --base main --title "<type>: <summary>" --body "..."
@@ -118,7 +120,7 @@ gh pr create --base main --title "<type>: <summary>" --body "..."
 
 The body contains:
 
-- `Closes #<issue-number>`.
+- `Closes #<issue-number>`, or `Refs #<issue-number>` and what remains when the PR does only part of the issue.
 - What changed and why, in prose.
 - **How this was verified** — the actual commands run and what was observed. If the panel was involved, say what appeared on the screen.
 - Anything left open, any deviation from the design document, and any decision a reviewer should sanity-check.

@@ -124,21 +124,38 @@ is a language rule for the artifacts, not for you; discuss the work in whatever
 language suits.
 
 Branch from `main` as `<type>/<issue-number>-<short-slug>`, e.g.
-`fix/41-backlight-pwm`. Commit messages:
+`fix/41-backlight-pwm`, or as `<type>/<short-slug>` when no issue is behind the
+change, e.g. `feat/onkyo-provider`. The type is the type of the pull request's
+title. Commit messages:
 
 ```
 <type>: <imperative summary under 72 chars>
 
 <why the change is needed and what it does, wrapped at 72 columns>
 
-Refs #<issue-number>
+Closes #<issue-number>   (or Refs #<issue-number>)
 ```
 
-`feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `spike`. The summary says
-what the change does for somebody using the panel, not which file moved — the
-log above your commit is the house style, and it is worth a look. Commit signing
-is not a merge requirement; the maintainer's own commits are signed because of a
-local key setup, and nothing rejects an unsigned contribution.
+`feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `spike`, with no scope in
+parentheses. The summary is lower case after the colon, has no full stop, and
+says what the change does for somebody using the panel, not which file moved —
+the log above your commit is the house style, and it is worth a look. The last
+line is `Closes #<n>` when the change finishes the issue, `Refs #<n>` when it
+does part of it, and absent when there is no issue. Commit signing is not a
+merge requirement; the maintainer's own commits are signed because of a local
+key setup, and nothing rejects an unsigned contribution.
+
+No attribution lines for tools or coding assistants: no `Co-Authored-By`
+trailer naming one, and no "Generated with …" footer in a pull request. The
+person who opens the pull request answers for it. A human co-author still gets
+a `Co-Authored-By` trailer. For Claude Code, `.claude/settings.json` turns its
+own attribution off.
+
+**Every commit message ends up in `main`.** Pull requests are squash-merged. A
+pull request with one commit lands as that commit's message, and its title is
+not used. With several commits, the title becomes the subject and every commit
+message goes into the body. A `wip` or `fixup` message is therefore history,
+not scaffolding — reword it before asking for review.
 
 One issue per pull request, and keep the diff scoped to it. An unrelated cleanup
 you noticed on the way is a separate issue — mentioning it there is more useful
@@ -152,7 +169,40 @@ React/TypeScript conventions for the editor.
 
 The [pull request template](.github/PULL_REQUEST_TEMPLATE.md) asks for what
 changed and why, how it was verified, and what is left open. "Nothing" is a fine
-answer to the last one; a blank second one is not.
+answer to the last one; a blank second one is not. The title follows the commit
+format, and for a one-commit pull request it is that commit's subject. Write the
+body without line breaks inside a paragraph; GitHub wraps it.
+
+Open the pull request ready for review when it is as finished as you can make
+it. A firmware change you could not run on a panel is finished if the
+description says so; the maintainer verifies it on hardware. A draft is for work
+you know is not done: a check that fails or was not run, a stub the change
+relies on, an open question.
+
+A pull request carries the label of each area it touches, and labels add up:
+
+| Touches, or title type | Label |
+|------------------------|-------|
+| `firmware/` | `firmware` |
+| `firmware/components/slate_{ui,config,theme}/` | `ui-runtime` |
+| `firmware/components/slate_ha/` | `ha` |
+| `firmware/components/slate_{ota,update,coredump}/`, `tools/ota/`, `tools/coredump/` | `ota` |
+| `firmware/components/slate_{api,ws,config_api,control_api}/`, `docs/API.md` | `api` |
+| `editor/`, `tools/editor/` | `editor` |
+| `docs/`, Markdown at the root | `docs` |
+| `.github/workflows/`, `.github/dependabot.yml` | `ci` |
+| `fix` | `bug` |
+| `feat` | `enhancement` |
+| `spike` | `spike` |
+
+Nothing else goes on a pull request: `dependencies` and `javascript` are
+Dependabot's, `in-progress` and `decision` belong to issues, and
+`documentation` duplicates `docs`.
+
+Claude Code opens pull requests here with the `create-pr` skill in
+[`.claude/skills/create-pr/`](.claude/skills/create-pr/SKILL.md), which restates
+this section. Where the two disagree, this file wins, and a rule change goes
+into both.
 
 **Do not commit secrets.** Tokens live in NVS on the device and belong in no
 file here. Nothing about a home network's SSID, addresses or Home Assistant
