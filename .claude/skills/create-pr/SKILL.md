@@ -44,8 +44,10 @@ gh label list --limit 100 --json name -q '.[].name'
 Stop and tell the user when:
 
 - `gh` is not authenticated;
-- the repository is not `mateuszsikora/slate` and not a fork of it. From a fork, pass `--repo mateuszsikora/slate --head <fork-owner>:<branch>` in step 9;
+- the repository is not `mateuszsikora/slate` and not a fork of it;
 - there are no commits ahead and nothing uncommitted: there is nothing to propose.
+
+**From a fork**, `origin/main` is the fork's `main`, which can lag behind or differ from the target's. A range against it would then include upstream commits that are not part of this change. Add the target once (`git remote add upstream https://github.com/mateuszsikora/slate.git`), `git fetch upstream`, and read every `origin/main` in this skill as `upstream/main`. `origin` stays the push destination. In step 9, pass `--repo mateuszsikora/slate --head <fork-owner>:<branch>`.
 
 Then:
 
@@ -156,10 +158,10 @@ Closes #<n>      (or Refs #<n>; omit the line when there is no issue)
   ```bash
   GIT_SEQUENCE_EDITOR="sed -i '' 's/^pick <short-sha> /reword <short-sha> /'" \
   GIT_EDITOR="cp .context/pr/commit-msg.txt" \
-  git rebase -i origin/main
+  git rebase -i --keep-base origin/main
   ```
 
-  Reword one commit per rebase: one `GIT_EDITOR` file serves every `reword` in the run. Ask first if `git log --merges origin/main..HEAD` shows a merge commit in range.
+  `--keep-base` keeps the branch on its current merge base. Without it, a `main` that has moved on becomes the new base, and a message-only reword changes the tree that step 3 verified. Reword one commit per rebase: one `GIT_EDITOR` file serves every `reword` in the run. Ask first if `git log --merges origin/main..HEAD` shows a merge commit in range.
 - **Pushed commits** are rewritten only with the user's agreement, followed by `--force-with-lease`. Without agreement, leave them and say in "Left open" what the squash message needs fixed before merge.
 
 ## 7. Push
