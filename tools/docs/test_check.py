@@ -334,11 +334,57 @@ class SelftestBlocks(unittest.TestCase):
         self.assertEqual(self.edit("test_side = 1", "test_side = 2"), 0)
         self.assertEqual(self.edit("not_test = 1", "not_test = 2"), 1)
 
-    def test_selftest_lines_marks_directives_and_body(self) -> None:
-        marked = check.selftest_lines(SELFTEST_C)
-        # Directives belong to the block. Line 8 (after #else) and line 12 (the
-        # #ifndef's first branch) are production.
-        self.assertEqual(sorted(marked), [2, 3, 4, 5, 6, 7, 9, 11, 13, 14, 15])
+    def test_selftest_lines_marks_the_body_not_the_directives(self) -> None:
+        # Line 4 opens a plain conditional inside the test, so it is test code;
+        # lines 8 (after #else) and 12 (the #ifndef's first branch) are production.
+        self.assertEqual(sorted(check.selftest_lines(SELFTEST_C)), [3, 4, 5, 6, 14])
+
+    def test_wrapping_production_code_in_a_selftest_block_fails(self) -> None:
+        self.assertEqual(self.edit("int tail(void) { return 0; }\n",
+                                   "#ifdef SLATE_API_SELFTEST\nint tail(void) { return 0; }\n#endif\n"), 1)
+
+    def test_unwrapping_test_code_into_production_fails(self) -> None:
+        self.assertEqual(self.edit("#ifndef SLATE_API_SELFTEST\nstatic int not_test = 1;\n#else\n"
+                                   "static int test_side = 1;\n#endif\n",
+                                   "static int not_test = 1;\nstatic int test_side = 1;\n"), 1)
+
+    def test_adding_a_whole_selftest_block_passes(self) -> None:
+        self.assertEqual(self.edit("int tail(void) { return 0; }\n",
+                                   "int tail(void) { return 0; }\n#ifdef SLATE_API_SELFTEST\n"
+                                   "static void new_case(void) {}\n#endif\n"), 0)
+
+    def pure_block_repo(self, path: str) -> Repo:
+        repo = Repo({"README.md": "x\n", "docs/API.md": "# API\n",
+                     path: "int api(void);\n#ifdef SLATE_API_SELFTEST\nvoid api_selftest(void);\n#endif\n"})
+        self.addCleanup(repo.close)
+        repo.branch()
+        return repo
+
+    def test_removing_a_whole_selftest_block_passes(self) -> None:
+        repo = self.pure_block_repo("firmware/components/slate_api/slate_api.c")
+        (repo.root / "firmware/components/slate_api/slate_api.c").write_text("int api(void);\n")
+        self.assertEqual(run_check(repo)[0], 0)
+
+    def test_a_header_is_filtered_too(self) -> None:
+        path = "firmware/components/slate_api/include/slate_api.h"
+        repo = self.pure_block_repo(path)
+        header = repo.root / path
+        header.write_text(header.read_text().replace("void api_selftest(void);",
+                                                     "void api_selftest(void);\nvoid more(void);"))
+        self.assertEqual(run_check(repo)[0], 0)
+
+    def test_branch_meaning_of_each_conditional_form(self) -> None:
+        cases = {
+            "#if defined(SLATE_X_SELFTEST) && !defined(FOO)\nt\n#else\np\n#endif\n": [2],
+            "#ifdef SLATE_X_SELFTEST\nt\n#elif BAR\nb\n#else\np\n#endif\n": [2],
+            "#if defined(SLATE_X_SELFTEST) && defined(LEAK) && LEAK > 0\nt\n#endif\n": [2],
+            "#if defined(SLATE_X_SELFTEST) || FOO\nq\n#endif\n": [],
+            "#if !defined(SLATE_X_SELFTEST)\np\n#else\nt\n#endif\n": [4],
+            "#ifdef SLATE_X_SELFTEST\n#ifdef SLATE_Y_SELFTEST\ny\n#endif\n#endif\n": [2, 3, 4],
+        }
+        for text, body in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(sorted(check.selftest_lines(text)), body)
 
 
 class Base(unittest.TestCase):
@@ -542,6 +588,16 @@ class Integrity(unittest.TestCase):
                                               SMALL_RULES[1].message)]
         self.repo.write("docs/features/README.md", "# F\n\n" + check.render_map_table(changed))
         self.assertProblem("rule C1 differs from RULES")
+
+    def test_a_map_table_with_a_duplicate_row_fails(self) -> None:
+        table = check.render_map_table(SMALL_RULES)
+        self.repo.write("docs/features/README.md", "# F\n\n" + table + table.split("\n")[2] + "\n")
+        self.assertProblem("rule F1 appears 2 times")
+
+    def test_an_anchor_in_a_url_to_this_repository_is_checked(self) -> None:
+        self.repo.write("ci/notes.md.in",
+                        "[x](https://github.com/{{REPO}}/blob/v1/docs/DESIGN.md#7-gone)\n")
+        self.assertProblem("docs/DESIGN.md#7-gone: no such heading")
 
     def test_the_map_table_round_trips_an_escaped_pipe(self) -> None:
         rows = check.parse_map_table(check.render_map_table(SMALL_RULES))

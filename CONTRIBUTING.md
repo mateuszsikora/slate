@@ -75,8 +75,9 @@ So the bar depends on what you touched:
 - **The editor** — verified in a browser. `tools/editor/build.sh` and `npm test`
   run anywhere (every suite and what it needs is in the
   [testing guide](docs/guides/testing.md)), and for a change that is only shape
-  or logic they are the whole story; anything that renders device data wants the dev proxy pointed at a
-  panel, which puts that half under the paragraph below.
+  or logic they are the whole story; anything that renders device data wants
+  the dev proxy pointed at a panel, which puts that half under the paragraph
+  below.
 - **Firmware** — verified by flashing a panel and watching it. The first flash
   is over a cable; after that, `SLATE_TOKEN=<credential> tools/ota/upload.sh
   <address>` posts your build over WiFi and waits for the panel to come back, so
@@ -180,8 +181,8 @@ Dependabot's, `in-progress` and `decision` belong to issues, and
 
 Claude Code and Codex open pull requests here with the `create-pr` skill in
 [`.claude/skills/create-pr/`](.claude/skills/create-pr/SKILL.md), which restates
-this section. Codex finds it through the `.agents/skills/create-pr` symlink. Where the two disagree, this file wins, and a rule change goes
-into both.
+this section. Codex finds it through the `.agents/skills/create-pr` symlink.
+Where the two disagree, this file wins, and a rule change goes into both.
 
 **Do not commit secrets.** Tokens live in NVS on the device and belong in no
 file here. Nothing about a home network's SSID, addresses or Home Assistant

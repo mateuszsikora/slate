@@ -26,7 +26,7 @@ Then, whatever changed, the integrity checks run on the whole tree: relative
 Markdown links and anchors, `docs/<file>.md#anchor` references in code, no
 links into Markdown by line number, `DESIGN.md §N` and `ADR-N` references that
 name a heading that exists (in code, a bare `§N` counts as DESIGN.md unless an
-RFC is named in the same comment), the decisions index, the ownership-map table in
+RFC is named on that line or the five above it), the decisions index, the ownership-map table in
 docs/features/README.md against RULES, and the form of docs/invariants.md.
 
 Exit codes:
@@ -175,8 +175,9 @@ RULES: list[Rule] = [
          new_doc=True),
     Rule("C1",
          r"^\.github/(workflows/|dependabot\.yml$|sdkconfig\.ci-|release-notes\.md\.in$)",
-         r"^docs/guides/development\.md$",
-         "CI or release automation changed: update docs/guides/development.md"),
+         r"^docs/guides/(development|testing)\.md$",
+         "CI or release automation changed: update docs/guides/development.md, "
+         "or docs/guides/testing.md if what CI tests changed"),
     Rule("C2",
          r"^(firmware/(CMakeLists\.txt|cmake/|sdkconfig\.defaults$|partitions\.csv$)"
          r"|tools/(fonts|editor)/)",
@@ -197,7 +198,12 @@ RULES: list[Rule] = [
          r"^tools/docs/",
          r"^(docs/guides/documentation\.md|AGENTS\.md)$",
          "The documentation check changed: update docs/guides/documentation.md "
-         "and the contract in AGENTS.md"),
+         "or the contract in AGENTS.md"),
+    Rule("C6",
+         r"^firmware/main/CMakeLists\.txt$",
+         r"^docs/guides/testing\.md$",
+         "The firmware's build knobs changed: update docs/guides/testing.md "
+         "if a self-test flag was added, removed or renamed"),
 ]
 
 # Removed from the source side before any rule runs. The documentation side is
@@ -222,7 +228,7 @@ BUMP_RULES: list[tuple[str, str]] = [
      r'^\s*"(?!react"|react-dom"|esp-web-tools")[^"]+":\s*"(?P<v>[\^~]?\d[^"]*)",?\s*$'),
 ]
 
-SELFTEST_FILES = r"^firmware/.*\.c$"
+SELFTEST_FILES = r"^firmware/.*\.(c|h)$"
 _SELFTEST_IF = re.compile(r"^\s*#\s*(if|ifdef|ifndef)\b(.*)$")
 _PP_IF = re.compile(r"^\s*#\s*if(n?def)?\b")
 _PP_ELSE = re.compile(r"^\s*#\s*(else|elif)\b")
@@ -336,39 +342,114 @@ def is_bump(root: Path, mb: str, path: str) -> bool:
     return before is not None and after is not None and before == after
 
 
-def selftest_lines(text: str) -> set[int]:
-    """1-based line numbers that belong to the test side of a SLATE_*_SELFTEST conditional."""
-    inside: set[int] = set()
-    # Stack entries: (is a selftest conditional, currently on its test branch)
-    stack: list[tuple[bool, bool]] = []
+@dataclass
+class Selftests:
+    """Where a file's self-test code is.
+
+    `body` holds the lines on a test branch. `directive` maps each line of a
+    self-test conditional's own directives (#if, #elif, #else, #endif) to that
+    conditional, and `span` gives every line from its #if to its #endif.
+    """
+    body: set
+    directive: dict
+    span: dict
+
+
+_DEFINED = r"(?:defined\s*\(\s*SLATE_\w+_SELFTEST\s*\)|defined\s+SLATE_\w+_SELFTEST)"
+
+
+def _selftest_branches(kind: str, cond: str) -> tuple[bool, bool]:
+    """(is the #if branch test code, is the #else branch test code).
+
+    Only forms whose meaning is certain count as test code: `#ifdef X`,
+    `#ifndef X`, `#if defined(X)`, `#if !defined(X)`, and a positive
+    `defined(X)` joined to other terms by `&&` alone, whose #if branch can only
+    compile with the self-test on. Anything else is treated as production.
+    """
+    cond = re.sub(r"/\*.*?\*/|//.*$", "", cond).strip()
+    if kind == "ifdef":
+        return True, False
+    if kind == "ifndef":
+        return False, True
+    if re.fullmatch(_DEFINED, cond) or re.fullmatch(rf"\(\s*{_DEFINED}\s*\)", cond):
+        return True, False
+    if re.fullmatch(rf"!\s*{_DEFINED}", cond):
+        return False, True
+    terms = [t.strip() for t in cond.split("&&")]
+    if "||" not in cond and any(re.fullmatch(_DEFINED, t) for t in terms):
+        return True, False
+    return False, False
+
+
+def selftest_map(text: str) -> Selftests:
+    result = Selftests(set(), {}, {})
+    # Stack entries: [conditional id or None, on a test branch now, #else is test, #elif seen]
+    stack: list[list] = []
+    next_id = 0
     for n, line in enumerate(text.split("\n"), start=1):
-        in_test = any(sel and test for sel, test in stack)
         m = _SELFTEST_IF.match(line)
         if m and re.search(r"SLATE_\w+_SELFTEST", m.group(2)):
-            negated = m.group(1) == "ifndef" or bool(re.search(r"!\s*defined", m.group(2)))
-            stack.append((True, not negated))
-            inside.add(n)
+            if_test, else_test = _selftest_branches(m.group(1), m.group(2))
+            if any(e[0] is not None and e[1] for e in stack):
+                result.body.add(n)  # a directive inside test code is test code
+            next_id += 1
+            stack.append([next_id, if_test, else_test, False])
+            result.directive[n] = next_id
+            result.span[next_id] = {n}
+            for entry in stack[:-1]:
+                if entry[0] is not None:
+                    result.span[entry[0]].add(n)
             continue
+        for entry in stack:
+            if entry[0] is not None:
+                result.span[entry[0]].add(n)
         if _PP_IF.match(line):
-            stack.append((False, False))
-        elif _PP_ELSE.match(line) and stack:
-            sel, test = stack[-1]
-            if sel:
-                inside.add(n)
-                stack[-1] = (True, not test)
-                continue
-        elif _PP_ENDIF.match(line) and stack:
-            sel, _ = stack.pop()
-            if sel:
-                inside.add(n)
-                continue
-        if in_test:
-            inside.add(n)
-    return inside
+            stack.append([None, False, False, False])
+            if any(e[0] is not None and e[1] for e in stack[:-1]):
+                result.body.add(n)
+            continue
+        top = stack[-1] if stack else None
+        if top is not None and top[0] is not None and (_PP_ELSE.match(line) or _PP_ENDIF.match(line)):
+            result.directive[n] = top[0]
+            if any(e[0] is not None and e[1] for e in stack[:-1]):
+                result.body.add(n)
+            if _PP_ENDIF.match(line):
+                stack.pop()
+            elif re.match(r"^\s*#\s*elif\b", line):
+                top[1], top[3] = False, True
+            else:
+                top[1] = top[2] and not top[3]
+            continue
+        if top is not None and _PP_ENDIF.match(line):
+            stack.pop()
+        if any(e[0] is not None and e[1] for e in stack):
+            result.body.add(n)
+    return result
+
+
+def selftest_lines(text: str) -> set[int]:
+    """1-based line numbers of self-test code, the directives that frame it excluded."""
+    return selftest_map(text).body
+
+
+def _test_only(changed: set[int], tests: Selftests) -> bool:
+    """Changed lines are test code, or directives of a conditional that changed whole.
+
+    Adding a self-test block brings its #ifdef and #endif with it, and so does
+    deleting one. Adding or removing only the directives around lines that stay
+    would move production code into a test, or test code into production.
+    """
+    for n in changed:
+        if n in tests.body:
+            continue
+        cond = tests.directive.get(n)
+        if cond is None or not tests.span[cond] <= changed:
+            return False
+    return True
 
 
 def is_selftest_only(root: Path, mb: str, path: str) -> bool:
-    """True when every changed line of a firmware C file is self-test code."""
+    """True when every changed line of a firmware C file or header is self-test code."""
     if not re.search(SELFTEST_FILES, path) or not (root / path).is_file() \
             or not _tracked_at(root, mb, path):
         return False
@@ -377,8 +458,8 @@ def is_selftest_only(root: Path, mb: str, path: str) -> bool:
         return False
     old_text = git(root, "show", f"{mb}:{path}").decode("utf-8", "surrogateescape")
     new_text = (root / path).read_text(encoding="utf-8", errors="surrogateescape")
-    old_in, new_in = selftest_lines(old_text), selftest_lines(new_text)
-    return all(n in old_in for n, _ in removed) and all(n in new_in for n, _ in added)
+    return (_test_only({n for n, _ in removed}, selftest_map(old_text))
+            and _test_only({n for n, _ in added}, selftest_map(new_text)))
 
 
 # --- rules ------------------------------------------------------------------
@@ -535,7 +616,9 @@ def _comment_scan_files(files: list[str]) -> list[str]:
 def check_code_anchors(root: Path, files: list[str]) -> list[str]:
     """`docs/...md#anchor` references outside Markdown name a heading that exists."""
     problems = []
-    ref_re = re.compile(r"(?<![\w/.-])(docs/[\w-][\w./-]*\.md)#([\w-]+)")
+    # A repository-relative path, or this repository's file in a GitHub URL
+    # (`.../blob/<ref>/docs/API.md#<anchor>`, as the release notes template writes it).
+    ref_re = re.compile(r"(?:(?<![\w/.-])|(?<=/blob/)[^/\s]+/)(docs/[\w-][\w./-]*\.md)#([\w-]+)")
     for f in _comment_scan_files(files):
         text = _read_text(root, f)
         if text is None or "docs/" not in text:
@@ -672,6 +755,10 @@ def check_map(root: Path, rules: list[Rule]) -> list[str]:
         return [f"✗ {MAP_FILE} has no ownership-map table "
                 "(| # | source path regex | doc path regex | message |)"]
     problems = []
+    counts = Counter(r[0] for r in rows)
+    for rid, n in sorted(counts.items()):
+        if n > 1:
+            problems.append(f"✗ {MAP_FILE}: rule {rid} appears {n} times in the table")
     table = {r[0]: r for r in rows}
     for r in rules:
         row = table.get(r.id)

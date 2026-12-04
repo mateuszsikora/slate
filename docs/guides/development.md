@@ -52,7 +52,7 @@ The editor needs no ESP-IDF, but it needs a panel to talk to, because the device
 SLATE_DEVICE=192.168.1.42 npm run dev
 ```
 
-serves the editor from this machine and proxies `/api` to that address; without `SLATE_DEVICE` it proxies to `slate.local`. `npm run check` is only the type check. `tools/editor/build.sh` (type check and `vite build` into one file) is what CI runs, and only the firmware build measures the 400 KB budget.
+serves the editor from this machine and proxies `/api` to that address; without `SLATE_DEVICE` it proxies to `slate.local`. `npm run check` is only the type check. `tools/editor/build.sh` (type check and `vite build` into one file) is what CI runs, and only the firmware build enforces the 400 KB budget; the `editor` job in CI only reports it.
 
 ## Putting a build on a panel
 

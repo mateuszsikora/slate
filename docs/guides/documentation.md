@@ -97,7 +97,7 @@ Run it before you finish. It exits 0 when every changed path has the documentati
 **Set aside first**, on the source side only:
 
 - test files;
-- changes wholly inside a firmware `#if` on `SLATE_<X>_SELFTEST`, following `#else`, `#ifndef` and nesting. The self-tests are compiled into the files they test because they test `static` functions, so the check reads the conditionals instead of the file name;
+- changes wholly inside the test code of a firmware `.c` or `.h` file: the branch of an `#if` on `SLATE_<X>_SELFTEST` that compiles only with the self-test on. The self-tests are compiled into the files they test because they test `static` functions, so the check reads the conditionals instead of the file name. It follows `#else`, `#ifndef` and nesting. A condition it cannot be sure of (`||`, `#elif`, a negation joined to other terms) counts as production. Adding or deleting a whole self-test block is test-only; adding or removing the `#ifdef` and `#endif` around lines that stay is not, because it moves code between the test and the image;
 - lock files;
 - pure version bumps: every added and removed line is a version line and the lines without the version are the same. That covers `uses:` in the workflows and npm dependencies, **except the pins the documentation names**: ESP-IDF and Node in the workflows, every `idf_component.yml`, React and ESP Web Tools, whose versions `THIRD_PARTY_NOTICES.md` or the guides state. If the filter itself fails, the check fails.
 
@@ -120,7 +120,13 @@ Run it before you finish. It exits 0 when every changed path has the documentati
 
 ### Changing the map
 
-`RULES` in `tools/docs/check.py` is the map. Change it there, then make the table in `docs/features/README.md` match; `check.render_map_table(check.RULES)` prints the table as the check expects it. Restate the change in the "You changed → You must also update" table of `AGENTS.md`, which nothing checks. A change to the check script itself has to update this guide or `AGENTS.md` (rule C5).
+`RULES` in `tools/docs/check.py` is the map. Change it there, then make the table in `docs/features/README.md` match; this prints the table as the check expects it:
+
+```bash
+python3 -c 'import sys; sys.path.insert(0, "tools/docs"); import check; print(check.render_map_table(check.RULES), end="")'
+```
+
+Restate the change in the "You changed → You must also update" table of `AGENTS.md`, which nothing checks. A change to the check script itself has to update this guide or `AGENTS.md` (rule C5).
 
 ## Known limits
 
@@ -130,6 +136,6 @@ Run it before you finish. It exits 0 when every changed path has the documentati
 - **The catch-all cannot tell whether the new document describes the path that changed.**
 - **A file with several owners passes with any owner's document,** right or wrong.
 - **Plain paths are not resolved.** A `docs/<file>.md` in a code comment without an anchor is not checked, which is why the older how-tos have not moved.
-- **The bare `§N` rule is a heuristic.** A section of a document other than `DESIGN.md` or an RFC, cited by bare number in code, reads as a `DESIGN.md` section.
+- **The bare `§N` rule is a heuristic, wrong both ways.** A section of a document other than `DESIGN.md` or an RFC, cited by bare number in code, reads as a `DESIGN.md` section. And a real `DESIGN.md` section cited within five lines below a mention of an RFC is not checked at all.
 - **It does not compare versions with what they describe.** It makes a pinned dependency's bump touch `THIRD_PARTY_NOTICES.md`; it does not read the version there.
 - **Agent tooling restates normative files and can go stale silently.** `AGENTS.md`, `.claude/skills/create-pr/SKILL.md` and any path-scoped rules repeat parts of this guide and of `CONTRIBUTING.md`; nothing compares them. Where they disagree, this guide and `CONTRIBUTING.md` win.

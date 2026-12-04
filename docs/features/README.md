@@ -42,11 +42,12 @@ Which document a change must update. A rule fails when a changed path matches it
 | F13 | `^(firmware/components/slate_coredump/\|tools/coredump/)` | `^docs/features/diagnostics-(user\|technical)\.md$` | Core dumps or diagnostics changed: update docs/features/diagnostics-user.md or docs/features/diagnostics-technical.md |
 | F14 | `^(editor/(?!src/lib/(ha\|update)\.ts$\|src/ui/UpdatePanel\.tsx$\|src/generated/)\|firmware/components/slate_editor/)` | `^docs/features/editor-(user\|technical)\.md$` | Editor changed: update docs/features/editor-user.md or docs/features/editor-technical.md |
 | F0 | `^(firmware/\|editor/\|flasher/\|tools/)` | `^docs/features/[^/]+-(user\|technical)\.md$` | Code that no rule owns changed: add its feature documents (docs/features/<feature>-user.md and -technical.md) and add the path to RULES in tools/docs/check.py and to the map in docs/features/README.md |
-| C1 | `^\.github/(workflows/\|dependabot\.yml$\|sdkconfig\.ci-\|release-notes\.md\.in$)` | `^docs/guides/development\.md$` | CI or release automation changed: update docs/guides/development.md |
+| C1 | `^\.github/(workflows/\|dependabot\.yml$\|sdkconfig\.ci-\|release-notes\.md\.in$)` | `^docs/guides/(development\|testing)\.md$` | CI or release automation changed: update docs/guides/development.md, or docs/guides/testing.md if what CI tests changed |
 | C2 | `^(firmware/(CMakeLists\.txt\|cmake/\|sdkconfig\.defaults$\|partitions\.csv$)\|tools/(fonts\|editor)/)` | `^docs/guides/development\.md$` | Build configuration or asset generation changed: update docs/guides/development.md |
 | C3 | `^(editor\|flasher)/package\.json$` | `^(THIRD_PARTY_NOTICES\.md\|docs/guides/development\.md)$` | An npm dependency changed: update THIRD_PARTY_NOTICES.md if it ships to users, otherwise docs/guides/development.md |
 | C4 | `^firmware/(main\|components/[^/]+)/idf_component\.yml$` | `^THIRD_PARTY_NOTICES\.md$` | A firmware dependency changed: update THIRD_PARTY_NOTICES.md, which names every library in the image with its version |
-| C5 | `^tools/docs/` | `^(docs/guides/documentation\.md\|AGENTS\.md)$` | The documentation check changed: update docs/guides/documentation.md and the contract in AGENTS.md |
+| C5 | `^tools/docs/` | `^(docs/guides/documentation\.md\|AGENTS\.md)$` | The documentation check changed: update docs/guides/documentation.md or the contract in AGENTS.md |
+| C6 | `^firmware/main/CMakeLists\.txt$` | `^docs/guides/testing\.md$` | The firmware's build knobs changed: update docs/guides/testing.md if a self-test flag was added, removed or renamed |
 
 How to read it:
 
@@ -59,7 +60,7 @@ How to read it:
 
 These need no documentation of their own and match no rule:
 
-- test files: `editor/tests/`, `*.test.*` and `*.spec.*`, `test_*.py`, and changes wholly inside a firmware `#ifdef SLATE_<X>_SELFTEST` block;
+- test files: `editor/tests/`, `*.test.*` and `*.spec.*`, `test_*.py`, and changes wholly inside the test branch of a firmware `#ifdef SLATE_<X>_SELFTEST` in a `.c` or `.h` file;
 - lock files: `editor/package-lock.json`, `flasher/package-lock.json`, `firmware/dependencies.lock`;
 - pure version bumps of an Action or an npm dependency the documentation does not cite;
 - the licence: `LICENSE`, `LICENSES/`; and `.gitignore`;
