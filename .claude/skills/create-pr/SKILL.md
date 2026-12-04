@@ -1,7 +1,7 @@
 ---
 name: create-pr
 description: Open a pull request on Slate (mateuszsikora/slate), the ESP32-S3 dashboard panel firmware and editor, or rewrite the title and description of an existing one, following this repository's CONTRIBUTING.md. Use whenever the user asks to open, create or ship a PR, push work for review, or fix up a PR's title or description in this repository. Prefer it over generic PR or commit skills here.
-allowed-tools: Read, Grep, Glob, Write, Bash(git status:*), Bash(git fetch:*), Bash(git log:*), Bash(git diff:*), Bash(git show:*), Bash(git rev-list:*), Bash(git rev-parse:*), Bash(git merge-base:*), Bash(git merge-tree:*), Bash(git branch --show-current), Bash(git branch -m:*), Bash(git switch -c:*), Bash(git ls-files:*), Bash(git ls-remote:*), Bash(git add --:*), Bash(git commit -F:*), Bash(git commit --amend -F:*), Bash(git push -u origin:*), Bash(git config --get:*), Bash(gpgconf --kill gpg-agent), Bash(gh auth status:*), Bash(gh repo view:*), Bash(gh pr list:*), Bash(gh pr view:*), Bash(gh pr create:*), Bash(gh pr edit:*), Bash(gh issue list:*), Bash(gh issue view:*), Bash(gh label list:*), Bash(tools/editor/build.sh), Bash(tools/fonts/generate.sh), Bash(tools/tz/generate.sh), Bash(tools/flasher/build.sh:*), Bash(npm test), Bash(node --version), Bash(idf.py build), Bash(idf.py --version), Bash(python3 -m unittest:*), Bash(shellcheck:*), Bash(actionlint:*), Bash(gzip -9 -n -c editor/dist/index.html), Bash(wc -c), Bash(grep:*), Bash(mkdir -p .context/pr)
+allowed-tools: Read, Grep, Glob, Write, Bash(git status:*), Bash(git fetch:*), Bash(git log:*), Bash(git diff:*), Bash(git show:*), Bash(git rev-list:*), Bash(git rev-parse:*), Bash(git merge-base:*), Bash(git merge-tree:*), Bash(git branch --show-current), Bash(git branch -m:*), Bash(git switch -c:*), Bash(git ls-files:*), Bash(git ls-remote:*), Bash(git remote get-url:*), Bash(git add --:*), Bash(git commit -F:*), Bash(git commit --amend -F:*), Bash(git push -u origin:*), Bash(git config --get:*), Bash(gpgconf --kill gpg-agent), Bash(gh auth status:*), Bash(gh repo view:*), Bash(gh pr list:*), Bash(gh pr view:*), Bash(gh pr create:*), Bash(gh pr edit:*), Bash(gh issue list:*), Bash(gh issue view:*), Bash(gh label list:*), Bash(tools/editor/build.sh), Bash(tools/fonts/generate.sh), Bash(tools/tz/generate.sh), Bash(tools/flasher/build.sh:*), Bash(npm test), Bash(node --version), Bash(idf.py build), Bash(idf.py --version), Bash(python3 -m unittest:*), Bash(shellcheck:*), Bash(actionlint:*), Bash(gzip -9 -n -c editor/dist/index.html), Bash(wc -c), Bash(grep:*), Bash(mkdir -p .context/pr)
 ---
 
 # Open a pull request on Slate
@@ -30,15 +30,16 @@ Run as one batch:
 
 ```bash
 gh auth status
-gh repo view --json nameWithOwner,defaultBranchRef,isFork,parent -q '{repo: .nameWithOwner, default: .defaultBranchRef.name, fork: .isFork, parent: .parent.nameWithOwner}'
+gh repo view "$(git remote get-url origin)" --json nameWithOwner,defaultBranchRef,isFork,parent -q '{repo: .nameWithOwner, default: .defaultBranchRef.name, fork: .isFork, parent: .parent.nameWithOwner}'
 git status --short --branch
 git fetch origin --prune
 git log --oneline origin/main..HEAD
 git rev-list --left-right --count origin/main...HEAD    # behind <tab> ahead
 git merge-tree --write-tree --name-only origin/main HEAD >/dev/null && echo "merge: clean" || echo "merge: CONFLICTS"
 git diff --stat origin/main...HEAD
-gh pr list --head "$(git branch --show-current)" --state all --json number,state,isDraft,title,url,headRefName
-gh label list --limit 100 --json name -q '.[].name'
+owner=$(git remote get-url origin | sed -E 's#^.*[:/]([^/]+)/[^/]+$#\1#')
+gh pr list --repo mateuszsikora/slate --head "$(git branch --show-current)" --state all --json number,state,isDraft,title,url,headRefName,headRepositoryOwner -q ".[] | select(.headRepositoryOwner.login == \"$owner\")"
+gh label list --repo mateuszsikora/slate --limit 100 --json name -q '.[].name'
 ```
 
 Stop and tell the user when:
@@ -47,7 +48,7 @@ Stop and tell the user when:
 - the repository is not `mateuszsikora/slate` and not a fork of it;
 - there are no commits ahead and nothing uncommitted: there is nothing to propose.
 
-**From a fork**, `origin/main` is the fork's `main`, which can lag behind or differ from the target's. A range against it would then include upstream commits that are not part of this change. Add the target once (`git remote add upstream https://github.com/mateuszsikora/slate.git`), `git fetch upstream`, and read every `origin/main` in this skill as `upstream/main`. `origin` stays the push destination. In step 9, pass `--repo mateuszsikora/slate --head <fork-owner>:<branch>`.
+**From a fork**, `origin/main` is the fork's `main`, which can lag behind or differ from the target's. A range against it would then include upstream commits that are not part of this change. Add the target once (`git remote add upstream https://github.com/mateuszsikora/slate.git`), `git fetch upstream`, and read every `origin/main` in this skill as `upstream/main`. `origin` stays the push destination. Every `gh` command here names `--repo mateuszsikora/slate`, because without it `gh` picks a repository from the remotes and can land on the fork. The PR lookup filters on `headRepositoryOwner` because `--head` matches a branch name from any fork. In step 9, pass `--repo mateuszsikora/slate --head <fork-owner>:<branch>`.
 
 Then:
 
@@ -63,9 +64,9 @@ Then:
   1. the number in the branch name (`fix/183-…`);
   2. `Closes #N` or `Refs #N` in the commits;
   3. the conversation;
-  4. `gh issue list --state open --search "<key terms from the change>"`, matched against what the diff does.
+  4. `gh issue list --repo mateuszsikora/slate --state open --search "<key terms from the change>"`, matched against what the diff does.
 
-  Then `gh issue view N --comments` and read every comment: decisions are made in the comments, and the latest maintainer comment overrides the body (`docs/agent-workflow.md` §3).
+  Then `gh issue view N --repo mateuszsikora/slate --comments` and read every comment: decisions are made in the comments, and the latest maintainer comment overrides the body (`docs/agent-workflow.md` §3).
 - **Never invent an issue number, and never ask the user to create an issue.** If none fits, the PR says so in its opening line ("No issue behind this one — …", as #192 did).
 - Note which "Done when" items of the issue this PR completes. All of them → `Closes #N`. Some → `Refs #N`, and the PR names what remains.
 - If [`docs/DESIGN.md`](../../../docs/DESIGN.md) governs the change, note the section. A change to the device API (§4, ADR-4), the configuration shape or an ADR in §1 needs an issue behind it. If there is none, flag it in "Left open".
@@ -273,7 +274,7 @@ gh api -X POST repos/mateuszsikora/slate/issues/<N>/labels -f 'labels[]=<label>'
 
 Do not change a ready PR to a draft, or the reverse, without telling the user.
 
-**A `Refs` PR on a claimed issue.** If the PR says `Refs #N` and the issue carries `in-progress` for this work, run `gh issue edit N --remove-label in-progress`. Then comment on the issue with the PR link and what remains. The issue stays open after the merge, so nobody else would ever remove the label. While the PR is open, it keeps other agents off the issue (`docs/agent-workflow.md` §2). A `Closes` PR needs nothing: the issue closes on merge.
+**A `Refs` PR on a claimed issue.** If the PR says `Refs #N` and the issue carries `in-progress` for this work, release the claim: `gh issue edit N --repo mateuszsikora/slate --remove-label in-progress --remove-assignee @me`. Then comment on the issue with the PR link and what remains. The issue stays open after the merge, so nobody else would ever remove the label or the assignment, and either one keeps agents off the issue. While the PR is open, it keeps other agents off the issue (`docs/agent-workflow.md` §2). A `Closes` PR needs nothing: the issue closes on merge.
 
 ## 10. Report
 
