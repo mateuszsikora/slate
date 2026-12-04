@@ -67,3 +67,8 @@ __pycache__/
 # the repository's history. Unanchored on purpose: scratch is scratch wherever
 # it sits, and nothing tracked is named .context.
 .context/
+
+# Claude Code's per-person settings: permissions granted in one person's
+# sessions. .claude/settings.json and .claude/skills/ are the shared part and
+# are committed.
+.claude/settings.local.json

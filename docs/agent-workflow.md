@@ -29,17 +29,23 @@ gh issue list --state open --milestone M0 --search "-label:in-progress"
 Rules:
 
 - Work the **lowest open milestone first**. M0 spikes gate the partition table and the runtime architecture; M1 gates everything that follows. Do not start M3 work while an M1 issue it depends on is open.
-- **Never pick an issue labelled `in-progress`** — another agent has already claimed it. Same for issues already assigned or with an open linked PR.
+- **Never pick an issue labelled `in-progress`** — another agent has already claimed it. Same for issues already assigned or with an open PR that closes or refers to them. The search matches any `<issue-number>` in a body ("Ran 2 tests" matches issue 2), so keep only the bodies that actually say `#<issue-number>`:
+
+  ```bash
+  gh pr list --state open --search "<issue-number> in:body" --json number,body -q '.[] | select(.body | test("#<issue-number>\\b")) | .number'
+  ```
+
 - One issue per PR. If an issue turns out to contain two independent pieces of work, say so and propose splitting it rather than shipping a double-sized PR.
 - Claim the issue before doing anything else: add the `in-progress` label, assign yourself, and comment that you are starting.
 
   ```bash
-  gh issue edit <issue-number> --add-label in-progress
+  gh issue edit <issue-number> --add-label in-progress --add-assignee @me
   ```
 
-  Re-check the issue right after claiming it (`gh issue view <issue-number> --comments`). If someone else labelled or assigned it in the meantime, drop your claim (`gh issue edit <issue-number> --remove-label in-progress`) and pick another issue.
+  Re-check the issue right after claiming it (`gh issue view <issue-number> --comments`). If someone else labelled or assigned it in the meantime, drop your claim (`gh issue edit <issue-number> --remove-label in-progress --remove-assignee @me`) and pick another issue.
 
-- Remove the label if you stop working on the issue without opening a PR — when you are blocked on a question, hand the work back so it does not sit claimed by nobody. Say so in the comment you leave. Once the PR is merged the issue closes and the label goes with it.
+- Remove the label and your assignment if you stop working on the issue without opening a PR — when you are blocked on a question, hand the work back so it does not sit claimed by nobody. Say so in the comment you leave.
+- A PR with `Closes #<issue-number>` closes the issue when it merges, and the label stops mattering. A PR with only `Refs #<issue-number>` leaves the issue open, and nothing would ever remove the label or the assignment. When you open one, release both yourself (`gh issue edit <issue-number> --remove-label in-progress --remove-assignee @me`) and comment on the issue with the PR link and what remains. Until the merge, the open PR keeps other agents off the issue (the rule above). After it, the remaining part is free to pick.
 
 ## 3. Read the whole issue
 
@@ -82,11 +88,11 @@ Proceed without asking when the design document already answers the question.
 
 ## 6. Verify
 
-Do not open a PR on unverified work.
+Do not open a PR on work you could have verified and did not.
 
 - Build cleanly: `idf.py build` for firmware, the project build script for the editor.
 - Exercise the change the way the issue's "Done when" describes it. For firmware that means flashing (over `curl` once development OTA exists) and observing real behaviour on the panel — not just a successful compile.
-- If you cannot verify because the hardware is not reachable, say so explicitly in the PR body. Do not describe unverified work as working.
+- If you cannot verify because the hardware is not reachable, say so explicitly in the PR body. Do not describe unverified work as working. The PR still opens: the maintainer verifies firmware on hardware before merging ([`CONTRIBUTING.md`](../CONTRIBUTING.md#commits-and-pull-requests)).
 
 ## 7. Commit
 
@@ -105,12 +111,14 @@ Message format:
 
 <why the change is needed and what it does, wrapped at 72 columns>
 
-Refs #<issue-number>
+Closes #<issue-number>   (or Refs #<issue-number>)
 ```
 
-Types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `spike`.
+Types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `spike`, with no scope. `Closes` when the change finishes the issue, `Refs` when it does part of it.
 
 ## 8. Open a pull request
+
+With Claude Code or Codex, open it with the `create-pr` skill ([`.claude/skills/create-pr/SKILL.md`](../.claude/skills/create-pr/SKILL.md)), which applies this section and the pull request rules in [`CONTRIBUTING.md`](../CONTRIBUTING.md#commits-and-pull-requests); where they disagree, `CONTRIBUTING.md` wins. By hand:
 
 ```bash
 gh pr create --base main --title "<type>: <summary>" --body "..."
@@ -118,7 +126,7 @@ gh pr create --base main --title "<type>: <summary>" --body "..."
 
 The body contains:
 
-- `Closes #<issue-number>`.
+- `Closes #<issue-number>`, or `Refs #<issue-number>` and what remains when the PR does only part of the issue.
 - What changed and why, in prose.
 - **How this was verified** — the actual commands run and what was observed. If the panel was involved, say what appeared on the screen.
 - Anything left open, any deviation from the design document, and any decision a reviewer should sanity-check.
