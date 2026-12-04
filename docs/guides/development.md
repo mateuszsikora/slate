@@ -14,7 +14,7 @@ Nothing else is needed on the host, and none of it on the device.
 
 ## Generated inputs
 
-Two inputs to the firmware build are generated and gitignored rather than committed, because nobody can review either in a diff: the LVGL fonts (about 1.1 MB of C per revision) and the editor bundle (a few hundred KB of minified JavaScript). **A clean checkout cannot build the firmware until both exist**, and the build fails without them in a way that does not name the cause. In this order:
+Two inputs to the firmware build are generated and gitignored rather than committed, because nobody can review either in a diff: the LVGL fonts (about 1.1 MB of C per revision) and the editor bundle (a few hundred KB of minified JavaScript). **A clean checkout cannot build the firmware until both exist**; without them the build stops and names the script to run. In this order:
 
 ```bash
 tools/fonts/generate.sh          # → firmware/components/slate_theme/assets/
@@ -42,7 +42,7 @@ The other variants each get their own build directory and their own `sdkconfig`,
 
 Firmware dependencies are ESP-IDF components declared in each `idf_component.yml` and resolved into `firmware/dependencies.lock`, which is committed. A build that re-solves the lock rewrites it; commit the result, because CI fails a build whose lock changed. `THIRD_PARTY_NOTICES.md` names every library in the image with its version, so a dependency change edits it too.
 
-The editor bundle is compressed into the image by `firmware/components/slate_editor/CMakeLists.txt`, through `firmware/cmake/gzip.cmake`, and the build fails when the gzipped bundle exceeds 409600 bytes (the 400 KB of [DESIGN.md §10](../DESIGN.md#10-editor)).
+The editor bundle is compressed into the image, and the build fails when it exceeds its budget; the [editor's technical document](../features/editor-technical.md#configuration) has the number and the files that enforce it.
 
 ## Working on the editor
 
@@ -52,7 +52,7 @@ The editor needs no ESP-IDF, but it needs a panel to talk to, because the device
 SLATE_DEVICE=192.168.1.42 npm run dev
 ```
 
-serves the editor from this machine and proxies `/api` to that address; without `SLATE_DEVICE` it proxies to `slate.local`. `npm run check` is only the type check. `tools/editor/build.sh` (type check and `vite build` into one file) is what CI runs, and only the firmware build enforces the 400 KB budget; the `editor` job in CI only reports it.
+serves the editor from this machine and proxies `/api` to the panel; the default when `SLATE_DEVICE` is not set, and what the bundle budget is, are in the [editor's technical document](../features/editor-technical.md#configuration). `npm run check` is only the type check. `tools/editor/build.sh` (type check and `vite build` into one file) is what CI runs.
 
 ## Putting a build on a panel
 
@@ -75,7 +75,7 @@ idf.py -p /dev/ttyACM0 flash monitor            # Linux
 | Job | What it does |
 |---|---|
 | `fonts` | runs `tools/fonts/generate.sh`, cached on `generate.sh` and `icons.txt`, and reports each font's source size. |
-| `editor` | `tools/editor/build.sh`, then `npm test` in `editor/`, and reports the gzipped bundle against the 400 KB budget. |
+| `editor` | `tools/editor/build.sh`, then `npm test` in `editor/`, and reports the gzipped bundle against its budget without failing on it. |
 | `firmware (development)`, `firmware (release)` | build both variants in the `espressif/idf:v5.5.5` container with ccache; check that `dependencies.lock` did not change and that the variant's optimisation level is the intended one; report the image size against the application slot. The development leg also compiles the self-tests listed in the workflow, together with the PWM variant. |
 | `flasher` | assembles the flashing page and the update manifest from the release image with `tools/flasher/build.sh 0.0.0-ci`. |
 | `ci` | the gate. It fails when any job above failed or was cancelled. **It is the only required check** on `main`; the jobs are not required one by one, because a matrix leg renamed by a matrix change would block every merge. |

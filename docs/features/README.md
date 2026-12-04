@@ -4,20 +4,20 @@ Each feature has two documents in this directory. `<feature>-user.md` says what 
 
 | Feature | User document | Technical document | Code |
 |---|---|---|---|
-| Dashboard: the configuration document, its parser and storage, the UI runtime, components and themes | `dashboard-user.md` | `dashboard-technical.md` | `slate_config`, `slate_ui`, `slate_theme`, `slate_store` |
+| Dashboard: the configuration document, its parser and storage, the UI runtime, components and themes | [`dashboard-user.md`](dashboard-user.md) | [`dashboard-technical.md`](dashboard-technical.md) | `slate_config`, `slate_ui`, `slate_theme`, `slate_store` |
 | Device API: the HTTP and WebSocket contract; its specification is [`API.md`](../API.md) | [`API.md`](../API.md) | [`API.md`](../API.md) | `slate_api`, `slate_ws`, `slate_config_api`, `slate_control_api` |
-| Providers: the provider boundary, the state store and the action bus | `providers-user.md` | `providers-technical.md` | `slate_state`, `slate_action`, `slate_integrations` |
-| Home Assistant: the Home Assistant provider and the editor's entity picker | `home-assistant-user.md` | `home-assistant-technical.md` | `slate_ha`, `editor/src/lib/ha.ts` |
-| External API: the `direct` provider and its reference client | `direct-user.md` | `direct-technical.md` | `slate_direct`, `tools/direct/` |
-| Shelly: the Shelly provider | `shelly-user.md` | `shelly-technical.md` | `slate_shelly` |
-| Onkyo: the Onkyo/Integra eISCP provider | `onkyo-user.md` | `onkyo-technical.md` | `slate_onkyo` |
-| Tuya: the Tuya cloud provider | `tuya-user.md` | `tuya-technical.md` | `slate_tuya` |
-| Setup: first run, the setup access point, Wi-Fi and mDNS | `setup-user.md` | `setup-technical.md` | `slate_setup`, `slate_wifi`, `slate_mdns` |
-| Brightness: the backlight schedule and inactivity policy | `brightness-user.md` | `brightness-technical.md` | `slate_brightness` |
-| Panel: boot, the display and backlight, touch, the clock and time zones | `panel-user.md` | `panel-technical.md` | `firmware/main/`, `slate_display`, `slate_touch`, `slate_ch422g`, `slate_time`, `tools/tz/`, `editor/src/generated/` |
-| Updates: installing firmware: the flashing page, release updates, development OTA and rollback | `updates-user.md` | `updates-technical.md` | `slate_ota`, `slate_update`, `tools/ota/`, `tools/flasher/`, `flasher/`, `editor/src/lib/update.ts`, `editor/src/ui/UpdatePanel.tsx` |
-| Diagnostics: core dumps off the panel | `diagnostics-user.md` | `diagnostics-technical.md` | `slate_coredump`, `tools/coredump/` |
-| Editor: the browser editor the panel serves | `editor-user.md` | `editor-technical.md` | `editor/` except the files above, `slate_editor` |
+| Providers: the provider boundary, the state store, the action bus and External API keys | [`providers-user.md`](providers-user.md) | [`providers-technical.md`](providers-technical.md) | `slate_state`, `slate_action`, `slate_integrations` |
+| Home Assistant: the Home Assistant provider and the editor's entity picker | [`home-assistant-user.md`](home-assistant-user.md) | [`home-assistant-technical.md`](home-assistant-technical.md) | `slate_ha`, `editor/src/lib/ha.ts` |
+| External API: the `direct` provider and its reference client | [`direct-user.md`](direct-user.md) | [`direct-technical.md`](direct-technical.md) | `slate_direct`, `tools/direct/` |
+| Shelly: the Shelly provider | [`shelly-user.md`](shelly-user.md) | [`shelly-technical.md`](shelly-technical.md) | `slate_shelly` |
+| Onkyo: the Onkyo/Integra eISCP provider | [`onkyo-user.md`](onkyo-user.md) | [`onkyo-technical.md`](onkyo-technical.md) | `slate_onkyo` |
+| Tuya: the Tuya cloud provider | [`tuya-user.md`](tuya-user.md) | [`tuya-technical.md`](tuya-technical.md) | `slate_tuya` |
+| Setup: first run, the setup access point, Wi-Fi and mDNS | [`setup-user.md`](setup-user.md) | [`setup-technical.md`](setup-technical.md) | `slate_setup`, `slate_wifi`, `slate_mdns` |
+| Brightness: the backlight schedule and inactivity policy | [`brightness-user.md`](brightness-user.md) | [`brightness-technical.md`](brightness-technical.md) | `slate_brightness` |
+| Panel: boot, the display and backlight, touch, the clock and time zones | [`panel-user.md`](panel-user.md) | [`panel-technical.md`](panel-technical.md) | `firmware/main/`, `slate_display`, `slate_touch`, `slate_ch422g`, `slate_time`, `tools/tz/`, `editor/src/generated/` |
+| Updates: installing firmware: the flashing page, release updates, development OTA and rollback | [`updates-user.md`](updates-user.md) | [`updates-technical.md`](updates-technical.md) | `slate_ota`, `slate_update`, `tools/ota/`, `tools/flasher/`, `flasher/`, `editor/src/lib/update.ts`, `editor/src/ui/UpdatePanel.tsx` |
+| Diagnostics: core dumps off the panel | [`diagnostics-user.md`](diagnostics-user.md) | [`diagnostics-technical.md`](diagnostics-technical.md) | `slate_coredump`, `tools/coredump/` |
+| Editor: the browser editor the panel serves | [`editor-user.md`](editor-user.md) | [`editor-technical.md`](editor-technical.md) | `editor/` except the files above, `slate_editor` |
 
 The device API and the dashboard format are specifications as well as features, so [`API.md`](../API.md) and [`CONFIGURATION.md`](../CONFIGURATION.md) own them; the dashboard's technical document covers the runtime behind the format.
 
