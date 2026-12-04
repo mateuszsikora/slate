@@ -373,7 +373,9 @@ working credentials survive every failed request. Refusals are `400`
 `uid_too_long`, `uid_invalid` for a UID with anything but letters, digits,
 `-`, `_`, `.` and `~` in it — an account e-mail, usually — plus the usual
 body errors), `422` (`tuya_auth_failed`,
-`tuya_quota`), `502 tuya_unreachable`, `503 tuya_busy` and `500
+`tuya_quota`), `409 stale_configuration` when a newer `POST` or `DELETE
+/tuya` arrived before this one was stored (the newer request wins; this one
+changed nothing), `502 tuya_unreachable`, `503 tuya_busy` and `500
 store_failed`. `tuya_quota` is the cloud project's plan — the free IoT Core
 trial expires — and the same condition later turns a working provider's
 status to `error`.
@@ -381,7 +383,12 @@ status to `error`.
 `GET /tuya` returns `{"configured":true,"region":"eu","uid":"…"}` or an
 unconfigured response with null fields. It never returns the Access ID or the
 Access Secret. `DELETE /tuya` answers `204`, erases the credentials and stops
-the polling.
+the polling. It is refused with `409 stale_configuration` when a newer `POST`
+or `DELETE /tuya` superseded it, `503 tuya_busy`, or `500 store_failed`. A
+`500` does not promise the credentials are intact: if some fields were erased,
+the set is already unusable, the provider is already `unconfigured` — as it
+would be after a reboot — and the `DELETE` should be retried to erase the
+rest. Only a `500` that erased nothing leaves a working provider working.
 
 ### External API keys
 

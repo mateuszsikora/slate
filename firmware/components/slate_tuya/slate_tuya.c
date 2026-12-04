@@ -1145,8 +1145,9 @@ static esp_err_t fetch_catalog(uint32_t epoch, slate_resource_t **out_items,
      * cloud refuses for that device alone, or one that does not map, drops
      * that device and the walk goes on; only an answer that says the account
      * itself cannot be served — a transport failure, a rejected token, an
-     * exhausted plan — ends it. An account with more resources than the cap
-     * gets the first CATALOG_RESOURCE_CAP of them rather than none.
+     * exhausted plan, or a panel out of memory — ends it. An account with
+     * more resources than the cap gets the first CATALOG_RESOURCE_CAP of them
+     * rather than none.
      */
     size_t skipped = 0;
     slate_tuya_error_kind_t skipped_kind = SLATE_TUYA_ERR_NONE;
@@ -1178,6 +1179,14 @@ static esp_err_t fetch_catalog(uint32_t epoch, slate_resource_t **out_items,
             ESP_LOGW(TAG, "catalog omitted malformed device id");
             continue;
         }
+        /* A supported device is next and there is no room for it: stop here,
+         * before its specification call. Asking anyway would spend a request
+         * on a device that cannot be listed, and a transport failure on it
+         * would end the walk with an error and discard the full list. */
+        if (count >= CATALOG_RESOURCE_CAP) {
+            truncated = true;
+            break;
+        }
         char path[SLATE_RESOURCE_ID_MAX + 40];
         snprintf(path, sizeof(path), "/v1.1/devices/%s/specifications", cloud_id);
         cJSON *specification = NULL;
@@ -1186,8 +1195,12 @@ static esp_err_t fetch_catalog(uint32_t epoch, slate_resource_t **out_items,
                                                       &specification, &kind);
         if (fetched != ESP_OK) {
             cJSON_Delete(specification);
-            if (kind == SLATE_TUYA_ERR_NETWORK || kind == SLATE_TUYA_ERR_AUTH ||
-                kind == SLATE_TUYA_ERR_QUOTA) {
+            /* The panel running out of memory is not something the cloud
+             * said about this device, and the next device would meet it too:
+             * fail the refresh, so it is retried, rather than publish a list
+             * that is silently missing entries. */
+            if (fetched == ESP_ERR_NO_MEM || kind == SLATE_TUYA_ERR_NETWORK ||
+                kind == SLATE_TUYA_ERR_AUTH || kind == SLATE_TUYA_ERR_QUOTA) {
                 err = fetched;
                 *out_kind = kind;
                 break;
@@ -1569,18 +1582,23 @@ static void wake_poller(void)
  * DELETE /tuya, once nothing newer has superseded it. The erase and the epoch
  * bump share one critical section, so no worker can start on the old
  * credentials after it; the barrier then waits out any that started before,
- * which is what lets the 204 mean the polling has stopped. Every visible
- * consequence — the unconfigured status, the failed pending taps, the dropped
- * queues — waits for the erase to succeed: a DELETE that fails leaves a
- * working provider working.
+ * which is what lets the 204 mean the polling has stopped.
+ *
+ * The provider follows the store, not the status code. A DELETE whose erase
+ * failed outright leaves a working provider working. One that erased some
+ * fields and failed on others still answers 500 — a field may remain, so the
+ * caller should retry — but the tuple is already broken and the next boot
+ * would start unconfigured, so the running provider stops now too rather than
+ * polling on credentials the store no longer holds.
  */
 static void run_clear(configure_job_t *job)
 {
     xSemaphoreTake(s_mutation_lock, portMAX_DELAY);
     bool current = intent_is_current_locked(job);
     esp_err_t cleared = current ? slate_store_tuya_clear() : ESP_FAIL;
+    bool gone = current && !slate_store_tuya_is_set();
     uint32_t epoch = 0;
-    if (current && cleared == ESP_OK) {
+    if (gone) {
         epoch = credentials_commit_locked();
         reset_catalog(epoch);
     }
@@ -1590,20 +1608,23 @@ static void run_clear(configure_job_t *job)
         slate_api_refuse(job->request, "409 Conflict", "stale_configuration");
         return;
     }
+    if (gone) {
+        if (s_commands != NULL) {
+            xQueueReset(s_commands);
+        }
+        if (s_catalog_jobs != NULL) {
+            xQueueReset(s_catalog_jobs);
+        }
+        mutation_barrier(epoch);
+        slate_state_provider_set_status(SLATE_TUYA_PROVIDER_ID,
+                                        SLATE_PROVIDER_UNCONFIGURED);
+        slate_action_provider_unavailable(SLATE_TUYA_PROVIDER_ID, "unconfigured");
+        wake_poller();
+    }
     if (cleared != ESP_OK) {
         slate_api_refuse(job->request, "500 Internal Server Error", "store_failed");
         return;
     }
-    if (s_commands != NULL) {
-        xQueueReset(s_commands);
-    }
-    if (s_catalog_jobs != NULL) {
-        xQueueReset(s_catalog_jobs);
-    }
-    mutation_barrier(epoch);
-    slate_state_provider_set_status(SLATE_TUYA_PROVIDER_ID, SLATE_PROVIDER_UNCONFIGURED);
-    slate_action_provider_unavailable(SLATE_TUYA_PROVIDER_ID, "unconfigured");
-    wake_poller();
     httpd_resp_set_status(job->request, "204 No Content");
     httpd_resp_send(job->request, NULL, 0);
 }
