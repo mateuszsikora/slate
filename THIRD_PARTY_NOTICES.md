@@ -154,7 +154,7 @@ including the parts that reach an image only through the chip's mask ROM:
 
 ## The editor bundle
 
-### React 19.2.8, React-DOM 19.2.8 and Scheduler 0.27.0
+### React 19.3.1, React-DOM 19.3.1 and Scheduler 0.28.0
 
 Copyright © Meta Platforms, Inc. and affiliates, licensed under the MIT license
 — [`LICENSES/React-MIT.txt`](LICENSES/React-MIT.txt).
@@ -167,8 +167,9 @@ libraries above do, even though nothing in the firmware tree depends on it.
 The notice is not inside that document. React's published files open with an
 `@license` banner and the production build drops them: `grep -c '@license'
 editor/dist/index.html` answers 0. Vite's minifier can be told to keep them, and
-deliberately is not — the bundle is 289 KB of minified output whose longest line
-runs to 130 KB, which is not somewhere a notice can be found. This file is.
+deliberately is not — the bundle is a few hundred KB of minified output whose
+longest line runs past 100 KB, which is not somewhere a notice can be found. This
+file is.
 
 Upstream: <https://github.com/facebook/react>
 
@@ -241,7 +242,7 @@ header names the two sources it was generated from — so both belong here:
 
 ## Bundled by the flashing page
 
-### ESP Web Tools 10.4.0
+### ESP Web Tools 10.5.2
 
 Copyright © Open Home Foundation and the ESP Web Tools contributors, licensed
 under the Apache License, Version 2.0 — the same license text as above,
@@ -266,8 +267,8 @@ section, so this list is the only place these appear:
   Copyright © 2017 Google LLC, 3-clause BSD:
   [`LICENSES/lit-BSD-3-Clause.txt`](LICENSES/lit-BSD-3-Clause.txt). Upstream:
   <https://github.com/lit/lit>
-- **`@material/web`** 2.5.0, **`esptool-js`** 0.6.1 and
-  **`improv-wifi-serial-sdk`** 2.8.0 — Apache-2.0, the same text as above:
+- **`@material/web`** 2.5.0, **`esptool-js`** 0.7.1 and
+  **`@improv-wifi/serial-sdk`** 3.0.0 — Apache-2.0, the same text as above:
   [`LICENSES/Apache-2.0.txt`](LICENSES/Apache-2.0.txt). The per-chip flasher
   stubs the page loads on demand are esptool-js's.
 - **pako** 2.2.0 — Copyright © 2014-2017 Vitaly Puzrin and Andrei Tuputcyn under
@@ -276,7 +277,7 @@ section, so this list is the only place these appear:
   [`LICENSES/pako-MIT-AND-Zlib.txt`](LICENSES/pako-MIT-AND-Zlib.txt).
 - **atob-lite** 2.0.0 — MIT:
   [`LICENSES/atob-lite-MIT.txt`](LICENSES/atob-lite-MIT.txt).
-- **tslib** 2.8.1 — Copyright © Microsoft Corporation, 0BSD:
+- **tslib** 2.9.1 — Copyright © Microsoft Corporation, 0BSD:
   [`LICENSES/tslib-0BSD.txt`](LICENSES/tslib-0BSD.txt). It is the only one here
   that asks for nothing at all.
 
