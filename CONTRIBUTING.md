@@ -9,7 +9,7 @@ panel to prove it may wait until there is one in front of the maintainer.
 
 Everything below assumes you have one fix or one small feature. If you are a
 coding agent working the milestone backlog, the document you want is
-[`docs/agent-workflow.md`](docs/agent-workflow.md) — issue claiming, the
+[`docs/guides/agent-workflow.md`](docs/guides/agent-workflow.md) — issue claiming, the
 `in-progress` label, milestone order. It is an appendix to this file rather than
 a replacement for it. On verification the two agree, including about hardware
 you cannot reach; they diverge on one rule, which is that §7 there requires

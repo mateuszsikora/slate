@@ -23,7 +23,8 @@ run, these are set aside on the source side:
   cite, or a similar pin (BUMP_RULES).
 
 Then, whatever changed, the integrity checks run on the whole tree: relative
-Markdown links and anchors, `docs/<file>.md#anchor` references in code, no
+Markdown links and anchors, `docs/<file>.md` paths named anywhere and their
+`#anchor` references in code, no
 links into Markdown by line number, `DESIGN.md §N` and `ADR-N` references that
 name a heading that exists (in code, a bare `§N` counts as DESIGN.md unless an
 RFC is named on that line or the five above it), the decisions index, the ownership-map table in
@@ -634,6 +635,31 @@ def check_code_anchors(root: Path, files: list[str]) -> list[str]:
     return problems
 
 
+_DOC_PATH_RE = re.compile(r"(?:(?<![\w/.-])|(?<=/blob/)[^/\s]+/)(docs/[\w-][\w./-]*\.md)\b")
+
+
+def check_doc_paths(root: Path, files: list[str]) -> list[str]:
+    """Every `docs/<file>.md` named anywhere, as a link or in plain text, exists.
+
+    Code, configuration and comments name documents by repository path. A
+    document that moves or disappears would otherwise leave those paths behind
+    with nothing to notice them.
+    """
+    problems = []
+    for f in files:
+        # .gitignore holds patterns, not references to documents.
+        if not _scanned(f) or f.endswith(".gitignore"):
+            continue
+        text = _read_text(root, f)
+        if text is None or "docs/" not in text:
+            continue
+        for n, line in enumerate(text.split("\n"), start=1):
+            for m in _DOC_PATH_RE.finditer(line):
+                if not (root / m.group(1)).is_file():
+                    problems.append(f"✗ {f}:{n}: {m.group(1)} does not exist")
+    return problems
+
+
 def check_line_links(root: Path, files: list[str]) -> list[str]:
     """Nothing points into a Markdown file by line number: line numbers move."""
     problems = []
@@ -830,6 +856,7 @@ def check_integrity(root: Path, rules: list[Rule] | None = None) -> list[str]:
     problems = []
     problems += check_links(root, files)
     problems += check_code_anchors(root, files)
+    problems += check_doc_paths(root, files)
     problems += check_line_links(root, files)
     problems += check_section_refs(root, files)
     problems += [f"✗ {p}" for p in decisions_index.check(root)]

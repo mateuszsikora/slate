@@ -38,7 +38,7 @@ cloud.
   [Updating](#updating) · [Security](#security)
 - [Configuration reference](docs/CONFIGURATION.md) ·
   [Device API reference](docs/API.md) · [Design document](docs/DESIGN.md) ·
-  [Agent setup runbook](docs/agent-setup.md)
+  [Agent setup runbook](docs/guides/agent-setup.md)
 
 ## Project status
 
@@ -56,7 +56,7 @@ document](docs/DESIGN.md):
   as specified; a night brightness of 20 % lights the panel exactly as brightly
   as 100 % does. Smooth dimming needs a wire soldered to a testpad and a build
   option that names the pin it went to — both optional, both in
-  [`docs/backlight-dimming.md`](docs/backlight-dimming.md).
+  [`docs/guides/backlight-dimming.md`](docs/guides/backlight-dimming.md).
 - **M6 — done.** The web editor, served from the device, with the provider and
   resource pickers, JSON import/export, and a second theme.
 - **M7 — done.** First-run setup, optional administrator PIN protection, clear
@@ -133,7 +133,7 @@ Every step from here to a dashboard on the wall is an API call, so all of it can
 be handed to an agent instead: *the board is plugged into USB, here is the
 repository and a token for my Home Assistant, set me up a dashboard with a light
 and a temperature on it.*
-[`docs/agent-setup.md`](docs/agent-setup.md) is the runbook that request lands
+[`docs/guides/agent-setup.md`](docs/guides/agent-setup.md) is the runbook that request lands
 in — the phases in order, the condition that ends each one, what the agent must
 ask you rather than guess, and the two places it needs your permission before
 acting. Worth reading first if you intend to use it, because one of those places
@@ -504,7 +504,7 @@ Anything that gets fitted here joins the list.
   grid, components, settings, validation errors.
 - [`docs/API.md`](docs/API.md) — the device API and the direct provider,
   endpoint by endpoint.
-- [`docs/backlight-dimming.md`](docs/backlight-dimming.md) — why a brightness
+- [`docs/guides/backlight-dimming.md`](docs/guides/backlight-dimming.md) — why a brightness
   percentage is on or off on a stock board, and the optional modification that
   makes it a level.
 - [`docs/DESIGN.md`](docs/DESIGN.md) — the architecture decisions and the
@@ -516,10 +516,10 @@ Anything that gets fitted here joins the list.
   — a question about using Slate rather than a defect in it: whether it works
   on your board, how to bind something, why the panel raised its access point
   again. Answers are best-effort, and the marked one stays findable.
-- [`docs/agent-setup.md`](docs/agent-setup.md) — this file's install and first
+- [`docs/guides/agent-setup.md`](docs/guides/agent-setup.md) — this file's install and first
   run as a runbook for a coding agent doing the whole setup for you, from the
   cable to a published dashboard.
-- [`docs/agent-workflow.md`](docs/agent-workflow.md) — the same ground for a
+- [`docs/guides/agent-workflow.md`](docs/guides/agent-workflow.md) — the same ground for a
   coding agent working the milestone backlog, and only for one: claiming issues,
   the `in-progress` label, milestone order.
 - [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) — licenses and attribution

@@ -6,7 +6,7 @@ allowed-tools: Read, Grep, Glob, Write, Bash(git status:*), Bash(git fetch:*), B
 
 # Open a pull request on Slate
 
-This skill restates the rules in [`CONTRIBUTING.md`](../../../CONTRIBUTING.md#commits-and-pull-requests) and [`docs/agent-workflow.md`](../../../docs/agent-workflow.md) §5–8 as steps. **Where this skill and `CONTRIBUTING.md` disagree, `CONTRIBUTING.md` wins**, and a rule change goes into both.
+This skill restates the rules in [`CONTRIBUTING.md`](../../../CONTRIBUTING.md#commits-and-pull-requests) and [`docs/guides/agent-workflow.md`](../../../docs/guides/agent-workflow.md) §5–8 as steps. **Where this skill and `CONTRIBUTING.md` disagree, `CONTRIBUTING.md` wins**, and a rule change goes into both.
 
 Claude Code reads this file from `.claude/skills/create-pr/`. Codex reads the same file through the symlink `.agents/skills/create-pr`, so there is one copy to keep current.
 
@@ -68,7 +68,7 @@ Then:
   3. the conversation;
   4. `gh issue list --repo mateuszsikora/slate --state open --search "<key terms from the change>"`, matched against what the diff does.
 
-  Then `gh issue view N --repo mateuszsikora/slate --comments` and read every comment: decisions are made in the comments, and the latest maintainer comment overrides the body (`docs/agent-workflow.md` §3).
+  Then `gh issue view N --repo mateuszsikora/slate --comments` and read every comment: decisions are made in the comments, and the latest maintainer comment overrides the body (`docs/guides/agent-workflow.md` §3).
 - **Never invent an issue number, and never ask the user to create an issue.** If none fits, the PR says so in its opening line ("No issue behind this one — …", as #192 did).
 - Note which "Done when" items of the issue this PR completes. All of them → `Closes #N`. Some → `Refs #N`, and the PR names what remains.
 - If [`docs/DESIGN.md`](../../../docs/DESIGN.md) governs the change, note the section. A change to the device API (§4, ADR-4), the configuration shape or an ADR in §1 needs an issue behind it. If there is none, flag it in "Left open".
@@ -276,7 +276,7 @@ gh api -X POST repos/mateuszsikora/slate/issues/<N>/labels -f 'labels[]=<label>'
 
 Do not change a ready PR to a draft, or the reverse, without telling the user.
 
-**A `Refs` PR on a claimed issue.** If the PR says `Refs #N` and the issue carries `in-progress` for this work, release the claim: `gh issue edit N --repo mateuszsikora/slate --remove-label in-progress --remove-assignee @me`. Then comment on the issue with the PR link and what remains. The issue stays open after the merge, so nobody else would ever remove the label or the assignment, and either one keeps agents off the issue. While the PR is open, it keeps other agents off the issue (`docs/agent-workflow.md` §2). A `Closes` PR needs nothing: the issue closes on merge.
+**A `Refs` PR on a claimed issue.** If the PR says `Refs #N` and the issue carries `in-progress` for this work, release the claim: `gh issue edit N --repo mateuszsikora/slate --remove-label in-progress --remove-assignee @me`. Then comment on the issue with the PR link and what remains. The issue stays open after the merge, so nobody else would ever remove the label or the assignment, and either one keeps agents off the issue. While the PR is open, it keeps other agents off the issue (`docs/guides/agent-workflow.md` §2). A `Closes` PR needs nothing: the issue closes on merge.
 
 ## 10. Report
 

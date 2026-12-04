@@ -18,15 +18,15 @@ where the state comes from: Home Assistant is a connection the panel opens
 outward, while `shelly` and `onkyo` are the panel reaching the devices itself.
 
 This is not [`agent-workflow.md`](agent-workflow.md), which is about working the
-issue backlog, and it is not [`CONTRIBUTING.md`](../CONTRIBUTING.md), which is
+issue backlog, and it is not [`CONTRIBUTING.md`](../../CONTRIBUTING.md), which is
 about sending a change. Nothing here modifies the repository. If you are a
-person setting up your own panel, [`README.md`](../README.md) is the same ground
+person setting up your own panel, [`README.md`](../../README.md) is the same ground
 in the order a person wants it.
 
 Everything the panel answers is a machine-readable contract, so every phase
 below ends in a condition you can check rather than in something to look at.
-[`API.md`](API.md) has the endpoints and their refusal codes,
-[`CONFIGURATION.md`](CONFIGURATION.md) the dashboard document and its validation
+[`API.md`](../API.md) has the endpoints and their refusal codes,
+[`CONFIGURATION.md`](../CONFIGURATION.md) the dashboard document and its validation
 vocabulary. Read both before starting; this page cites them rather than
 repeating them.
 
@@ -75,13 +75,13 @@ something like *Living room* and *Living room lamp* on the operator's behalf.
 
 - **The token stays out of argv and out of the repository.** Read it from a file
   or an environment variable and hand it to `curl` on stdin, the way
-  [`tools/direct/publish.sh`](../tools/direct/publish.sh) does: `printf 'header
+  [`tools/direct/publish.sh`](../../tools/direct/publish.sh) does: `printf 'header
   = "Authorization: Bearer %s"\n' "$TOK" | curl --config - …`. On a shared
   machine `-H "Authorization: Bearer $TOK"` is visible in the process list. Never
   write a credential into a file inside the checkout, and never into a commit.
 - **Validate before you publish.** `POST /config/validate` changes nothing and
   answers in the codes of
-  [`CONFIGURATION.md`](CONFIGURATION.md#validation-errors). A `PUT /config` that
+  [`CONFIGURATION.md`](../CONFIGURATION.md#validation-errors). A `PUT /config` that
   fails validation also changes nothing, but a needless failed write is a
   needless flash cycle.
 - **Confirm anything that touches the operator's machine or an existing panel.**
@@ -489,7 +489,7 @@ say so rather than binding it and reporting a dash in phase 9.
 
 Bindings are `<host>/<role>:<index>`, with `role` one of `switch` (a `light`
 tile), `power`, `voltage` or `temperature` (`sensor` tiles) —
-[`CONFIGURATION.md`](CONFIGURATION.md#which-shelly-devices-can-be-bound) is the
+[`CONFIGURATION.md`](../CONFIGURATION.md#which-shelly-devices-can-be-bound) is the
 table. A relay advertises `toggle` and `set_power` only, so a `light` tile bound
 to one has no brightness slider at any size.
 
@@ -518,7 +518,7 @@ Bind `<host>/main` for the receiver itself — a `light` tile, 2×2, with
 `icon: volume-high`, whose slider is the volume — plus `<host>/input` to show
 the source and a 4×1 `scene` bar of `<host>/input:<code>` to change it. The
 codes are the receiver's own and are in
-[`CONFIGURATION.md`](CONFIGURATION.md#which-onkyo-roles-can-be-bound).
+[`CONFIGURATION.md`](../CONFIGURATION.md#which-onkyo-roles-can-be-bound).
 
 **Ask before testing the volume slider, and ask before powering the receiver
 on.** This is the one device in this runbook that makes a noise, and a volume
@@ -623,7 +623,7 @@ curl -sS --config - -X PUT http://192.168.1.42/api/v1/config \
 **Done when** both answer `204`. A `400 invalid_config` carries `config_errors`
 and `tile_errors` keyed by tile id, each with a JSON Pointer into the document
 you submitted; fix the document against
-[`CONFIGURATION.md`](CONFIGURATION.md#validation-errors) and validate again
+[`CONFIGURATION.md`](../CONFIGURATION.md#validation-errors) and validate again
 rather than trying a different shape and hoping.
 
 ## 9. Verify

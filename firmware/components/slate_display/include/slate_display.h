@@ -26,7 +26,7 @@ typedef void (*slate_display_work_fn)(void *ctx);
  * §16 asks the firmware to distinguish the two. On an unmodified board the
  * CH422G drives the backlight enable as a plain output and `ON_OFF` is the only
  * answer there is; `PWM` names the variant that appears once the testpad
- * described in `docs/backlight-dimming.md` has been bridged to a GPIO. That
+ * described in `docs/guides/backlight-dimming.md` has been bridged to a GPIO. That
  * bridge cannot be probed — the installer chooses the pin, and a pin nobody
  * soldered reads the same as one somebody did — so it arrives as configuration
  * rather than detection: `CONFIG_SLATE_BACKLIGHT_PWM` and the pin beside it.
@@ -147,7 +147,7 @@ bool slate_display_backlight_is_on(void);
  * Call before slate_display_init(); afterwards the frame this describes has
  * already been shown. The default is 100 %, which is a panel nothing is
  * remembered about — on a board with the backlight modification of
- * `docs/backlight-dimming.md` that is a real full duty, and #183 is what
+ * `docs/guides/backlight-dimming.md` that is a real full duty, and #183 is what
  * happens when it lands at three in the morning.
  *
  * The panel is not the component that can work out what the level should be:

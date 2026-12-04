@@ -22,7 +22,7 @@ Waveshare wiki's pinout calls `DISP`. It is an ordinary output: high is lit and
 low is dark, with nothing in between. No pin of the ESP32-S3 is wired to the
 backlight driver's dimming input, so there is nothing for the SoC to modulate.
 
-That is why [`CONFIGURATION.md`](CONFIGURATION.md#settings) says a brightness
+That is why [`CONFIGURATION.md`](../CONFIGURATION.md#settings) says a brightness
 percentage is currently on or off: firmware takes `brightness_night: 20`,
 schedules it correctly, and then lights the panel exactly as brightly as `100`
 would. Only `0` differs, and it is the value the schedule and the inactivity

@@ -13,9 +13,9 @@ What lives where. Each fact lives in one of these documents; the others link to 
 | [`guides/development.md`](guides/development.md) | Toolchains, building, the build variants, CI, releases and dependency updates. |
 | [`guides/testing.md`](guides/testing.md) | Every test suite, how to run it and what it needs, firmware self-tests included. |
 | [`guides/documentation.md`](guides/documentation.md) | How to write each kind of document, how the documentation check works and what it cannot catch. |
-| [`agent-setup.md`](agent-setup.md) | Runbook for a coding agent taking a panel from a USB cable to a published dashboard. |
-| [`agent-workflow.md`](agent-workflow.md) | How a coding agent works the issue backlog: claiming, planning, verifying, committing. |
-| [`backlight-dimming.md`](backlight-dimming.md) | How-to: the board modification that lets the backlight dim, and the build that drives it. |
+| [`guides/agent-setup.md`](guides/agent-setup.md) | Runbook for a coding agent taking a panel from a USB cable to a published dashboard. |
+| [`guides/agent-workflow.md`](guides/agent-workflow.md) | How a coding agent works the issue backlog: claiming, planning, verifying, committing. |
+| [`guides/backlight-dimming.md`](guides/backlight-dimming.md) | How-to: the board modification that lets the backlight dim, and the build that drives it. |
 | [`spikes/`](spikes/s1.md) | Records of the M0 spikes S-1 to S-4, with what was measured. |
 | [`m1-exit-test.md`](m1-exit-test.md) | Record and procedure of the M1 acceptance test on hardware. |
 

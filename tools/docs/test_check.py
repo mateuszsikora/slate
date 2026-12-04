@@ -496,6 +496,8 @@ def integrity_tree() -> dict[str, str]:
         "docs/features/README.md": "# Features\n\n## Ownership map\n\n"
                                    + check.render_map_table(SMALL_RULES),
         "docs/invariants.md": INVARIANTS,
+        "docs/features/thing-user.md": "# Thing\n",
+        "docs/guides/development.md": "# Development\n",
         "tests/test_thing.py": "def test_thing_is_thing():\n    pass\n",
         "src/thing.c": "/* DESIGN.md §1.1, ADR-1. See docs/DESIGN.md#1-decisions. */\n"
                        "/* A bare §1 in code is a DESIGN.md section too. */\n",
@@ -542,6 +544,12 @@ class Integrity(unittest.TestCase):
     def test_a_code_reference_to_a_missing_heading_fails(self) -> None:
         self.repo.write("src/other.c", "/* docs/DESIGN.md#7-gone */\n")
         self.assertProblem("docs/DESIGN.md#7-gone: no such heading")
+
+    def test_a_plain_path_to_a_missing_document_fails(self) -> None:
+        self.repo.write("src/other.c", "/* the recipe in docs/gone.md */\n")
+        self.assertProblem("src/other.c:1: docs/gone.md does not exist")
+        self.repo.write("src/other.c", "/* the recipe in docs/DESIGN.md */\n")
+        self.assertEqual(self.problems(), [])
 
     def test_a_line_number_link_fails(self) -> None:
         self.repo.write("docs/a.md", "See docs/decisions/docs.md:12 for why.\n")

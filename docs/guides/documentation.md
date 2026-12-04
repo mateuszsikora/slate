@@ -33,7 +33,7 @@ A wire or file format has a specification at the top of `docs/`, and it carries 
 
 ### Guides
 
-`docs/guides/` holds how-tos: [development](development.md), [testing](testing.md) and this one. A guide follows no template beyond a title and an opening paragraph that says who it is for. Three older how-tos stay at the top of `docs/`, because code and configuration name their paths in comments the check does not resolve: [`agent-setup.md`](../agent-setup.md), [`agent-workflow.md`](../agent-workflow.md) and [`backlight-dimming.md`](../backlight-dimming.md).
+`docs/guides/` holds how-tos: [development](development.md), [testing](testing.md), this one, [setting up a panel with a coding agent](agent-setup.md), [working the backlog as an agent](agent-workflow.md) and [the backlight modification](backlight-dimming.md). A guide follows no template beyond a title and an opening paragraph that says who it is for.
 
 ### Invariants
 
@@ -106,7 +106,7 @@ Run it before you finish. It exits 0 when every changed path has the documentati
 **Integrity checks** run on the whole tree every time, whatever changed:
 
 - every relative Markdown link points to a file that exists and, for a Markdown file, to a heading that exists, using GitHub's anchors; fenced and inline code are skipped;
-- every `docs/<file>.md#<anchor>` in code names a heading that exists;
+- every `docs/<file>.md` named anywhere, in a link or in plain text such as a code comment or Kconfig help, exists, so a document cannot move and leave its old path behind; and every `docs/<file>.md#<anchor>` in code names a heading that exists;
 - nothing points into a Markdown file by line number (`file.md:12`, `#L12`);
 - every `DESIGN.md §N` names a numbered heading of `DESIGN.md`. In code, a bare `§N` counts as one too, unless an RFC is named within five lines above it;
 - every `ADR-N` names an `ADR-N` heading in `DESIGN.md` or `docs/decisions/`;
@@ -135,7 +135,6 @@ Restate the change in the "You changed → You must also update" table of `AGENT
 - **By-name parts of the map** own only what they name. A new Home Assistant or update file in `editor/src/` belongs to the editor until somebody adds it to the right rule, and a new file under `.github/` outside what C1 lists matches no rule at all.
 - **The catch-all cannot tell whether the new document describes the path that changed.**
 - **A file with several owners passes with any owner's document,** right or wrong.
-- **Plain paths are not resolved.** A `docs/<file>.md` in a code comment without an anchor is not checked, which is why the older how-tos have not moved.
 - **The bare `§N` rule is a heuristic, wrong both ways.** A section of a document other than `DESIGN.md` or an RFC, cited by bare number in code, reads as a `DESIGN.md` section. And a real `DESIGN.md` section cited within five lines below a mention of an RFC is not checked at all.
 - **It does not compare versions with what they describe.** It makes a pinned dependency's bump touch `THIRD_PARTY_NOTICES.md`; it does not read the version there.
 - **Agent tooling restates normative files and can go stale silently.** `AGENTS.md`, `.claude/skills/create-pr/SKILL.md` and any path-scoped rules repeat parts of this guide and of `CONTRIBUTING.md`; nothing compares them. Where they disagree, this guide and `CONTRIBUTING.md` win.

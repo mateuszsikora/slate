@@ -95,7 +95,7 @@ static const int SLATE_DATA_GPIOS[16] = {
  * nobody soldered reads exactly like one somebody did.
  *
  * The expander output remains the enable in this build. That is not a
- * conservative guess — the recipe docs/backlight-dimming.md follows dims a
+ * conservative guess — the recipe docs/guides/backlight-dimming.md follows dims a
  * driver input that does nothing while EXIO2 is low, which is also why an
  * unmodified board runs this firmware unharmed: the enable still carries on and
  * off, and the LEDC pin drives nothing.

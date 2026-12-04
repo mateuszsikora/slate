@@ -101,7 +101,7 @@ as specified; a night brightness of 20 % lights the panel exactly as brightly as
 
 Smooth dimming needs a wire soldered from a testpad to a free GPIO, and a
 firmware built with the option that names that pin. Both are optional and both
-are in [`backlight-dimming.md`](backlight-dimming.md); nothing in this document
+are in [`backlight-dimming.md`](guides/backlight-dimming.md); nothing in this document
 changes when you do them, the percentages simply start meaning what they say.
 
 The screen never blanks while the panel is in setup mode — the whole point of

@@ -37,7 +37,7 @@ The other variants each get their own build directory and their own `sdkconfig`,
 | Variant | Command, in `firmware/` |
 |---|---|
 | release (`-Os`, what a release ships) | `idf.py -B build-release -DSDKCONFIG=build-release/sdkconfig -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;../.github/sdkconfig.ci-release" build` |
-| backlight PWM, for a board modified as in [backlight-dimming.md](../backlight-dimming.md) | `idf.py -B build-pwm -DSDKCONFIG=build-pwm/sdkconfig -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;../.github/sdkconfig.ci-pwm" build` |
+| backlight PWM, for a board modified as in [backlight-dimming.md](backlight-dimming.md) | `idf.py -B build-pwm -DSDKCONFIG=build-pwm/sdkconfig -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;../.github/sdkconfig.ci-pwm" build` |
 | a self-test | see [testing.md](testing.md#firmware-self-tests) |
 
 Firmware dependencies are ESP-IDF components declared in each `idf_component.yml` and resolved into `firmware/dependencies.lock`, which is committed. A build that re-solves the lock rewrites it; commit the result, because CI fails a build whose lock changed. `THIRD_PARTY_NOTICES.md` names every library in the image with its version, so a dependency change edits it too.

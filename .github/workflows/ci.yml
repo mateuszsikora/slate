@@ -1,4 +1,4 @@
-# Slate CI — the build gate docs/agent-workflow.md §6 asks for and nothing enforced.
+# Slate CI — the build gate docs/guides/agent-workflow.md §6 asks for and nothing enforced.
 #
 # This checks compilation and nothing else. §6 of that document is explicit that a
 # successful compile is not verification of firmware behaviour, so a green check here

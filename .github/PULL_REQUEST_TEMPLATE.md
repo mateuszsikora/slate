@@ -1,6 +1,6 @@
 <!--
 The sections below are what CONTRIBUTING.md asks a pull request to carry —
-docs/agent-workflow.md §8 is the same list for an agent working the backlog.
+docs/guides/agent-workflow.md §8 is the same list for an agent working the backlog.
 Delete the comments as you fill them in; delete a heading only if it genuinely
 does not apply, and say why rather than leaving it blank.
 -->
