@@ -131,7 +131,7 @@ typedef enum {
 typedef struct {
     httpd_req_t *request;
     configure_kind_t kind;
-    uint32_t credentials_epoch;
+    uint32_t intent_epoch;
     char region[SLATE_TUYA_REGION_MAX_LEN + 1];
     char access_id[SLATE_TUYA_ACCESS_ID_MAX_LEN + 1];
     char secret[SLATE_TUYA_SECRET_MAX_LEN + 1];
@@ -177,14 +177,26 @@ static TaskHandle_t s_task;
 static TaskHandle_t s_catalog_task;
 static volatile bool s_network_up;
 /*
- * Bumped by the routes on any credentials change and read by the poller,
- * which compares it against the epoch of the client it holds. Atomic because
- * the configure task and a DELETE from the HTTP task can both increment;
- * a torn read would either miss a change for one pass or rebuild twice, and
- * stdatomic costs nothing here.
+ * Two counters, because "a request to change the credentials arrived" and
+ * "the credentials changed" are different facts, and only the second may move
+ * anything a running provider depends on.
+ *
+ * s_intent_epoch is bumped when the HTTP task hands a POST or DELETE /tuya to
+ * the configure task. It answers one question — has a newer request
+ * superseded this one? — and nothing outside the configure path reads it.
+ *
+ * s_credentials_epoch is bumped under s_mutation_lock in the same critical
+ * section as a successful store write or erase, and it is the only epoch the
+ * poller, the catalog and the action path compare against. A request that
+ * fails anywhere — a malformed body, rejected credentials, an unreachable
+ * cloud — therefore leaves it, and everything keyed on it, untouched, and a
+ * request that succeeds always moves it after the store already holds what
+ * it names. Reading the store and this counter under the same lock is what
+ * keeps a reader from pairing a new epoch with old credentials.
  */
+static _Atomic uint32_t s_intent_epoch;
 static _Atomic uint32_t s_credentials_epoch;
-enum { ACTIVE_POLLER, ACTIVE_CATALOG, ACTIVE_CONFIG, ACTIVE_COUNT };
+enum { ACTIVE_POLLER, ACTIVE_CATALOG, ACTIVE_COUNT };
 static _Atomic uint32_t s_active_epoch[ACTIVE_COUNT];
 #define EPOCH_INACTIVE UINT32_MAX
 static uint32_t s_client_epoch; /* the epoch s_client was built from */
@@ -242,12 +254,36 @@ static void epoch_work_end(size_t slot)
     atomic_store(&s_active_epoch[slot], EPOCH_INACTIVE);
 }
 
-static uint32_t mutation_begin(void)
+/*
+ * Hand a mutation to the configure task and make it the newest request in
+ * one step. The intent epoch moves only if the job was actually queued: a
+ * request refused as busy must not supersede the ones still waiting.
+ */
+static bool intent_enqueue(configure_job_t *job)
 {
     xSemaphoreTake(s_mutation_lock, portMAX_DELAY);
-    uint32_t epoch = atomic_fetch_add(&s_credentials_epoch, 1) + 1;
+    job->intent_epoch = atomic_load(&s_intent_epoch) + 1;
+    bool queued = xQueueSend(s_config_jobs, &job, 0) == pdTRUE;
+    if (queued) {
+        atomic_store(&s_intent_epoch, job->intent_epoch);
+    }
     xSemaphoreGive(s_mutation_lock);
-    return epoch;
+    return queued;
+}
+
+/* Whether no newer request arrived. The caller holds s_mutation_lock. */
+static bool intent_is_current_locked(const configure_job_t *job)
+{
+    return job->intent_epoch == atomic_load(&s_intent_epoch);
+}
+
+/*
+ * Announce a committed store change. The caller holds s_mutation_lock and has
+ * just written or erased the store; returns the epoch that now names it.
+ */
+static uint32_t credentials_commit_locked(void)
+{
+    return atomic_fetch_add(&s_credentials_epoch, 1) + 1;
 }
 
 static void mutation_barrier(uint32_t epoch)
@@ -332,56 +368,62 @@ static bool encode_resource_id(const char *device_id, bool humidity,
 /* --- The client, owned by the poller --------------------------------------- */
 
 /*
- * Reconciliation: the routes may store or clear credentials at any moment,
- * and they announce it by bumping s_credentials_epoch. The poller is the one
- * task allowed to hold the live client, so it is the one that rebuilds it —
- * no route ever swaps a handle another task is calling into, and a configure
- * job's validation always ran on a throwaway client of its own.
+ * Reconciliation: the configure task may store or clear credentials at any
+ * moment, and it announces a committed change by bumping s_credentials_epoch.
+ * The poller is the one task allowed to hold the live client, so it is the
+ * one that rebuilds it — no route ever swaps a handle another task is calling
+ * into, and a configure job's validation always ran on a throwaway client of
+ * its own. The epoch and the credentials are read under the lock the commit
+ * takes, so a client is never built from one set and labelled with another.
  */
 static void reconcile_client(void)
 {
+    char region[SLATE_TUYA_REGION_MAX_LEN + 1] = {0};
+    char access_id[SLATE_TUYA_ACCESS_ID_MAX_LEN + 1] = {0};
+    char secret[SLATE_TUYA_SECRET_MAX_LEN + 1] = {0};
+    char uid[SLATE_TUYA_UID_MAX_LEN + 1] = {0};
+    xSemaphoreTake(s_mutation_lock, portMAX_DELAY);
     bool want = slate_store_tuya_is_set();
     uint32_t epoch = atomic_load(&s_credentials_epoch);
+    bool rebuild = want && (!s_client_up_to_date || s_client == NULL ||
+                            epoch != s_client_epoch);
+    bool loaded = rebuild &&
+                  slate_store_tuya_get(region, sizeof(region), access_id,
+                                       sizeof(access_id), secret, sizeof(secret), uid,
+                                       sizeof(uid)) == ESP_OK;
+    xSemaphoreGive(s_mutation_lock);
+
     if (!want && s_client != NULL) {
         slate_tuya_client_destroy(s_client);
         s_client = NULL;
         s_client_up_to_date = false;
         ESP_LOGI(TAG, "cloud client released: credentials cleared");
     }
-    if (want && (!s_client_up_to_date || s_client == NULL ||
-                 epoch != s_client_epoch)) {
-        char region[SLATE_TUYA_REGION_MAX_LEN + 1] = {0};
-        char access_id[SLATE_TUYA_ACCESS_ID_MAX_LEN + 1] = {0};
-        char secret[SLATE_TUYA_SECRET_MAX_LEN + 1] = {0};
-        char uid[SLATE_TUYA_UID_MAX_LEN + 1] = {0};
-        if (slate_store_tuya_get(region, sizeof(region), access_id, sizeof(access_id),
-                                 secret, sizeof(secret), uid, sizeof(uid)) == ESP_OK) {
-            slate_tuya_client_handle_t fresh = NULL;
-            if (slate_tuya_client_create(region, access_id, secret, uid, &fresh) ==
-                ESP_OK) {
-                if (s_client != NULL) {
-                    slate_tuya_client_destroy(s_client);
-                }
-                s_client = fresh;
-                snprintf(s_uid, sizeof(s_uid), "%s", uid);
-                s_client_up_to_date = true;
-                s_client_epoch = epoch;
-                s_swept = false; /* the new client has proven nothing yet */
-                s_list_fetch_us = 0;
-                slate_state_provider_set_status(SLATE_TUYA_PROVIDER_ID,
-                                                SLATE_PROVIDER_CONNECTING);
-                ESP_LOGI(TAG, "cloud client built for region %s", region);
-                /* Pre-warm the picker's catalog on its own TLS-capable task. */
-                if (s_network_up) {
-                    request_catalog_refresh();
-                }
-            } else {
-                ESP_LOGE(TAG, "cloud client build failed — continuing");
+    if (loaded) {
+        slate_tuya_client_handle_t fresh = NULL;
+        if (slate_tuya_client_create(region, access_id, secret, uid, &fresh) == ESP_OK) {
+            if (s_client != NULL) {
+                slate_tuya_client_destroy(s_client);
             }
-            explicit_bzero(access_id, sizeof(access_id));
-            explicit_bzero(secret, sizeof(secret));
+            s_client = fresh;
+            snprintf(s_uid, sizeof(s_uid), "%s", uid);
+            s_client_up_to_date = true;
+            s_client_epoch = epoch;
+            s_swept = false; /* the new client has proven nothing yet */
+            s_list_fetch_us = 0; /* and has never asked for the device list */
+            slate_state_provider_set_status(SLATE_TUYA_PROVIDER_ID,
+                                            SLATE_PROVIDER_CONNECTING);
+            ESP_LOGI(TAG, "cloud client built for region %s", region);
+            /* Pre-warm the picker's catalog on its own TLS-capable task. */
+            if (s_network_up) {
+                request_catalog_refresh();
+            }
+        } else {
+            ESP_LOGE(TAG, "cloud client build failed — continuing");
         }
     }
+    explicit_bzero(access_id, sizeof(access_id));
+    explicit_bzero(secret, sizeof(secret));
 }
 
 /* --- Reading devices ------------------------------------------------------- */
@@ -563,8 +605,13 @@ static void poll_device(size_t device_index)
     device_t *device = &s_devices[device_index];
     int64_t now = esp_timer_get_time();
 
+    /* s_list_fetch_us is zero until this client has asked once. The clock
+     * counts from boot, so without the first clause a panel restarted with
+     * credentials and bindings would wait out the backoff — a minute of
+     * unreachable tiles — before its first device-list call. */
     if (!device->info_known && now >= device->info_retry_us &&
-        now - s_list_fetch_us >= (int64_t)RETRY_BACKOFF_MS * 1000) {
+        (s_list_fetch_us == 0 ||
+         now - s_list_fetch_us >= (int64_t)RETRY_BACKOFF_MS * 1000)) {
         refresh_device_list();
         device->info_retry_us = now + (int64_t)RETRY_BACKOFF_MS * 1000;
     }
@@ -736,10 +783,15 @@ static void run_action(const command_t *command)
         s_client, HTTP_METHOD_POST, path, body_text, command->deadline_us, NULL, &kind);
     cJSON_free(body_text);
     if (err != ESP_OK) {
-        classify_failure(kind);
+        /* One tap's failure is the tap's, not the provider's. Its budget is
+         * under three seconds of a fresh TLS handshake, so a slow uplink fails
+         * it long before the sweep's ten would notice anything — and the
+         * command may well have landed. Provider status is the sweep's to
+         * decide; this only tells the tile its request did not confirm. */
         slate_action_result(SLATE_TUYA_PROVIDER_ID, command->action_id, false,
-                            kind == SLATE_TUYA_ERR_NETWORK ? "unreachable"
-                                                           : "cloud_error");
+                            kind == SLATE_TUYA_ERR_NETWORK     ? "unreachable"
+                            : kind == SLATE_TUYA_ERR_NOT_READY ? "not_ready"
+                                                               : "cloud_error");
         return;
     }
     if (!epoch_is_current(command->credentials_epoch)) {
@@ -765,7 +817,7 @@ static void update_status(void)
     slate_tuya_error_kind_t reason = poll_reason != SLATE_TUYA_ERR_NONE
                                          ? poll_reason
                                          : catalog_reason;
-    if (s_client == NULL && !slate_store_tuya_is_set()) {
+    if (!slate_store_tuya_is_set()) {
         status = SLATE_PROVIDER_UNCONFIGURED;
     } else if (!s_network_up) {
         status = SLATE_PROVIDER_OFFLINE;
@@ -919,18 +971,27 @@ static void poller_task(void *arg)
         command_t command;
         if (xQueueReceive(s_commands, &command, wait) == pdTRUE) {
             if (command.kind == CMD_ACTION) {
-                if (s_network_up && s_client != NULL && s_entry_count > 0 &&
-                    epoch_is_current(command.credentials_epoch) &&
-                    esp_timer_get_time() < command.deadline_us) {
-                    if (epoch_work_begin(ACTIVE_POLLER, command.credentials_epoch)) {
-                        run_action(&command);
-                        epoch_work_end(ACTIVE_POLLER);
-                    }
+                /* Every action taken off the queue gets an answer, run or not:
+                 * one dropped silently holds its tile pending for the bus's
+                 * full timeout with no reason attached. A late answer for an
+                 * action the bus already closed is ignored there. */
+                const char *refused = NULL;
+                if (!s_network_up || s_client == NULL) {
+                    refused = "offline";
+                } else if (s_entry_count == 0) {
+                    refused = "not_bound";
+                } else if (esp_timer_get_time() >= command.deadline_us) {
+                    refused = "expired";
+                } else if (!epoch_is_current(command.credentials_epoch) ||
+                           !epoch_work_begin(ACTIVE_POLLER, command.credentials_epoch)) {
+                    refused = "stale_configuration";
+                }
+                if (refused != NULL) {
+                    slate_action_result(SLATE_TUYA_PROVIDER_ID, command.action_id, false,
+                                        refused);
                 } else {
-                    if (command.credentials_epoch == atomic_load(&s_credentials_epoch)) {
-                        slate_action_result(SLATE_TUYA_PROVIDER_ID, command.action_id,
-                                            false, "offline");
-                    }
+                    run_action(&command);
+                    epoch_work_end(ACTIVE_POLLER);
                 }
             } else {
                 next_sweep_us = 0;
@@ -1041,16 +1102,19 @@ static esp_err_t fetch_catalog(uint32_t epoch, slate_resource_t **out_items,
     *out_items = NULL;
     *out_count = 0;
     *out_kind = SLATE_TUYA_ERR_NONE;
-    if (epoch != atomic_load(&s_credentials_epoch)) {
-        return ESP_ERR_INVALID_STATE;
-    }
     char region[SLATE_TUYA_REGION_MAX_LEN + 1] = {0};
     char access_id[SLATE_TUYA_ACCESS_ID_MAX_LEN + 1] = {0};
     char secret[SLATE_TUYA_SECRET_MAX_LEN + 1] = {0};
     char uid[SLATE_TUYA_UID_MAX_LEN + 1] = {0};
-    esp_err_t err = slate_store_tuya_get(region, sizeof(region), access_id,
-                                         sizeof(access_id), secret, sizeof(secret),
-                                         uid, sizeof(uid));
+    /* The same lock as the commit, so the credentials read are the ones the
+     * job's epoch names. */
+    xSemaphoreTake(s_mutation_lock, portMAX_DELAY);
+    esp_err_t err = epoch == atomic_load(&s_credentials_epoch)
+                        ? slate_store_tuya_get(region, sizeof(region), access_id,
+                                               sizeof(access_id), secret, sizeof(secret),
+                                               uid, sizeof(uid))
+                        : ESP_ERR_INVALID_STATE;
+    xSemaphoreGive(s_mutation_lock);
     slate_tuya_client_handle_t client = NULL;
     cJSON *devices = NULL;
     slate_resource_t *items = NULL;
@@ -1076,9 +1140,24 @@ static esp_err_t fetch_catalog(uint32_t epoch, slate_resource_t **out_items,
         }
     }
 
+    /*
+     * One device is never allowed to cost the whole list. A specification the
+     * cloud refuses for that device alone, or one that does not map, drops
+     * that device and the walk goes on; only an answer that says the account
+     * itself cannot be served — a transport failure, a rejected token, an
+     * exhausted plan, or a panel out of memory — ends it. An account with
+     * more resources than the cap gets the first CATALOG_RESOURCE_CAP of them
+     * rather than none.
+     */
+    size_t skipped = 0;
+    slate_tuya_error_kind_t skipped_kind = SLATE_TUYA_ERR_NONE;
+    bool truncated = false;
     const cJSON *item = NULL;
     cJSON_ArrayForEach(item, devices) {
-        if (err != ESP_OK || epoch != atomic_load(&s_credentials_epoch)) {
+        if (err != ESP_OK || truncated) {
+            break;
+        }
+        if (epoch != atomic_load(&s_credentials_epoch)) {
             err = ESP_ERR_INVALID_STATE;
             break;
         }
@@ -1100,14 +1179,37 @@ static esp_err_t fetch_catalog(uint32_t epoch, slate_resource_t **out_items,
             ESP_LOGW(TAG, "catalog omitted malformed device id");
             continue;
         }
+        /* A supported device is next and there is no room for it: stop here,
+         * before its specification call. Asking anyway would spend a request
+         * on a device that cannot be listed, and a transport failure on it
+         * would end the walk with an error and discard the full list. */
+        if (count >= CATALOG_RESOURCE_CAP) {
+            truncated = true;
+            break;
+        }
         char path[SLATE_RESOURCE_ID_MAX + 40];
         snprintf(path, sizeof(path), "/v1.1/devices/%s/specifications", cloud_id);
         cJSON *specification = NULL;
-        err = slate_tuya_client_request(client, HTTP_METHOD_GET, path, NULL,
-                                        &specification, out_kind);
-        if (err != ESP_OK) {
+        slate_tuya_error_kind_t kind = SLATE_TUYA_ERR_NONE;
+        esp_err_t fetched = slate_tuya_client_request(client, HTTP_METHOD_GET, path, NULL,
+                                                      &specification, &kind);
+        if (fetched != ESP_OK) {
             cJSON_Delete(specification);
-            break;
+            /* The panel running out of memory is not something the cloud
+             * said about this device, and the next device would meet it too:
+             * fail the refresh, so it is retried, rather than publish a list
+             * that is silently missing entries. */
+            if (fetched == ESP_ERR_NO_MEM || kind == SLATE_TUYA_ERR_NETWORK ||
+                kind == SLATE_TUYA_ERR_AUTH || kind == SLATE_TUYA_ERR_QUOTA) {
+                err = fetched;
+                *out_kind = kind;
+                break;
+            }
+            ESP_LOGW(TAG, "catalog skipped %.22s: specification %s (kind %d)", cloud_id,
+                     esp_err_to_name(fetched), (int)kind);
+            skipped++;
+            skipped_kind = kind;
+            continue;
         }
         const cJSON *functions =
             cJSON_GetObjectItemCaseSensitive(specification, "functions");
@@ -1120,8 +1222,10 @@ static esp_err_t fetch_catalog(uint32_t epoch, slate_resource_t **out_items,
             continue;
         }
         if (mapped != ESP_OK) {
-            err = mapped;
-            break;
+            ESP_LOGW(TAG, "catalog skipped %.22s: specification does not map (%s)",
+                     cloud_id, esp_err_to_name(mapped));
+            skipped++;
+            continue;
         }
         const char *shown =
             cJSON_IsString(display) && display->valuestring[0] != '\0'
@@ -1150,12 +1254,25 @@ static esp_err_t fetch_catalog(uint32_t epoch, slate_resource_t **out_items,
                 }
             }
         }
+        if (err == ESP_ERR_INVALID_SIZE) {
+            truncated = true;
+            err = ESP_OK;
+        }
         taskYIELD();
     }
 
     cJSON_Delete(devices);
     if (client != NULL) {
         slate_tuya_client_destroy(client);
+    }
+    if (truncated) {
+        ESP_LOGW(TAG, "catalog truncated at %u resources", (unsigned)CATALOG_RESOURCE_CAP);
+    }
+    /* Nothing made it in and at least one device failed: READY with an empty
+     * list would tell the picker the account has no supported devices. */
+    if (err == ESP_OK && count == 0 && skipped > 0) {
+        err = ESP_FAIL;
+        *out_kind = skipped_kind;
     }
     if (err != ESP_OK) {
         free(items);
@@ -1349,9 +1466,14 @@ static esp_err_t configuration_handler(httpd_req_t *req)
     return slate_api_send_json(req, root);
 }
 
+/*
+ * Nothing on this path touches the provider: a refused body changes nothing,
+ * and an accepted one only becomes the newest request. The credentials it
+ * carries move the running provider when — and only if — the configure task
+ * has tested and stored them.
+ */
 static esp_err_t configure_handler(httpd_req_t *req)
 {
-    uint32_t intent_epoch = mutation_begin();
     char body[ROUTE_BODY_MAX];
     const char *problem = read_body(req, body, sizeof(body));
     if (problem != NULL) {
@@ -1391,13 +1513,17 @@ static esp_err_t configure_handler(httpd_req_t *req)
         error = "uid_required";
     } else if (strlen(uid->valuestring) > SLATE_TUYA_UID_MAX_LEN) {
         error = "uid_too_long";
+    } else if (!slate_tuya_client_uid_valid(uid->valuestring)) {
+        /* Usually the app account's e-mail pasted where the UID belongs. The
+         * client would refuse it too, but only after the job was queued, and
+         * that refusal carries no cloud answer to tell a person what to fix. */
+        error = "uid_invalid";
     }
 
     configure_job_t *job = NULL;
     if (error == NULL) {
         job = calloc(1, sizeof(*job));
         if (job != NULL) {
-            job->credentials_epoch = intent_epoch;
             snprintf(job->region, sizeof(job->region), "%s", region->valuestring);
             snprintf(job->access_id, sizeof(job->access_id), "%s", access_id->valuestring);
             snprintf(job->secret, sizeof(job->secret), "%s", secret->valuestring);
@@ -1428,7 +1554,7 @@ static esp_err_t configure_handler(httpd_req_t *req)
         free(job);
         return slate_api_send_json(req, NULL);
     }
-    if (xQueueSend(s_config_jobs, &job, 0) != pdTRUE) {
+    if (!intent_enqueue(job)) {
         slate_api_refuse(job->request, "503 Service Unavailable", "tuya_busy");
         httpd_req_async_handler_complete(job->request);
         wipe_job(job);
@@ -1437,11 +1563,122 @@ static esp_err_t configure_handler(httpd_req_t *req)
     return ESP_OK;
 }
 
+static void finish_job(configure_job_t *job)
+{
+    httpd_req_async_handler_complete(job->request);
+    wipe_job(job);
+    free(job);
+}
+
+static void wake_poller(void)
+{
+    if (s_commands != NULL) {
+        const command_t wake = {.kind = CMD_WAKE};
+        xQueueSend(s_commands, &wake, 0);
+    }
+}
+
+/*
+ * DELETE /tuya, once nothing newer has superseded it. The erase and the epoch
+ * bump share one critical section, so no worker can start on the old
+ * credentials after it; the barrier then waits out any that started before,
+ * which is what lets the 204 mean the polling has stopped.
+ *
+ * The provider follows the store, not the status code. A DELETE whose erase
+ * failed outright leaves a working provider working. One that erased some
+ * fields and failed on others still answers 500 — a field may remain, so the
+ * caller should retry — but the tuple is already broken and the next boot
+ * would start unconfigured, so the running provider stops now too rather than
+ * polling on credentials the store no longer holds.
+ */
+static void run_clear(configure_job_t *job)
+{
+    xSemaphoreTake(s_mutation_lock, portMAX_DELAY);
+    bool current = intent_is_current_locked(job);
+    esp_err_t cleared = current ? slate_store_tuya_clear() : ESP_FAIL;
+    bool gone = current && !slate_store_tuya_is_set();
+    uint32_t epoch = 0;
+    if (gone) {
+        epoch = credentials_commit_locked();
+        reset_catalog(epoch);
+    }
+    xSemaphoreGive(s_mutation_lock);
+
+    if (!current) {
+        slate_api_refuse(job->request, "409 Conflict", "stale_configuration");
+        return;
+    }
+    if (gone) {
+        if (s_commands != NULL) {
+            xQueueReset(s_commands);
+        }
+        if (s_catalog_jobs != NULL) {
+            xQueueReset(s_catalog_jobs);
+        }
+        mutation_barrier(epoch);
+        slate_state_provider_set_status(SLATE_TUYA_PROVIDER_ID,
+                                        SLATE_PROVIDER_UNCONFIGURED);
+        slate_action_provider_unavailable(SLATE_TUYA_PROVIDER_ID, "unconfigured");
+        wake_poller();
+    }
+    if (cleared != ESP_OK) {
+        slate_api_refuse(job->request, "500 Internal Server Error", "store_failed");
+        return;
+    }
+    httpd_resp_set_status(job->request, "204 No Content");
+    httpd_resp_send(job->request, NULL, 0);
+}
+
+/*
+ * POST /tuya, once nothing newer has superseded it: test the credentials on a
+ * throwaway client, then store them and bump the credentials epoch in one
+ * critical section. Only that bump moves the poller and the catalog, so a
+ * failed test, a superseded job or a store error leaves both exactly where
+ * they were.
+ */
+static void run_set(configure_job_t *job)
+{
+    slate_tuya_error_kind_t kind = SLATE_TUYA_ERR_NONE;
+    esp_err_t tested =
+        slate_tuya_client_test(job->region, job->access_id, job->secret, job->uid, &kind);
+    esp_err_t stored = ESP_FAIL;
+    xSemaphoreTake(s_mutation_lock, portMAX_DELAY);
+    bool current = intent_is_current_locked(job);
+    if (tested == ESP_OK && current) {
+        stored = slate_store_tuya_set(job->region, job->access_id, job->secret, job->uid);
+        if (stored == ESP_OK) {
+            /* Drop any cached catalog from the previous project in the same
+             * step: those names and categories belong to credentials that
+             * just stopped being the ones in the store. */
+            reset_catalog(credentials_commit_locked());
+        }
+    }
+    xSemaphoreGive(s_mutation_lock);
+
+    if (!current) {
+        slate_api_refuse(job->request, "409 Conflict", "stale_configuration");
+    } else if (tested != ESP_OK && kind == SLATE_TUYA_ERR_AUTH) {
+        slate_api_refuse(job->request, "422 Unprocessable Content", "tuya_auth_failed");
+    } else if (tested != ESP_OK && kind == SLATE_TUYA_ERR_QUOTA) {
+        slate_api_refuse(job->request, "422 Unprocessable Content", "tuya_quota");
+    } else if (tested != ESP_OK) {
+        slate_api_refuse(job->request, "502 Bad Gateway", "tuya_unreachable");
+    } else if (stored != ESP_OK) {
+        slate_api_refuse(job->request, "500 Internal Server Error", "store_failed");
+    } else {
+        slate_state_provider_set_status(SLATE_TUYA_PROVIDER_ID, SLATE_PROVIDER_CONNECTING);
+        wake_poller();
+        httpd_resp_set_status(job->request, "204 No Content");
+        httpd_resp_send(job->request, NULL, 0);
+    }
+}
+
 /*
  * A dedicated task, because the credential test is a full TLS handshake to a
  * data centre and the HTTP task has other requests. On success the store is
- * written and the epoch bumped; the poller notices on its next pass, and the
- * CMD_WAKE poke only decides whether that is now or in a few seconds.
+ * written and the credentials epoch bumped; the poller notices on its next
+ * pass, and the CMD_WAKE poke only decides whether that is now or in a few
+ * seconds.
  */
 static void configure_task(void *arg)
 {
@@ -1451,123 +1688,38 @@ static void configure_task(void *arg)
         if (xQueueReceive(s_config_jobs, &job, portMAX_DELAY) != pdTRUE) {
             continue;
         }
-
-        if (!epoch_work_begin(ACTIVE_CONFIG, job->credentials_epoch)) {
-            slate_api_refuse(job->request, "409 Conflict", "stale_configuration");
-            httpd_req_async_handler_complete(job->request);
-            wipe_job(job);
-            free(job);
-            continue;
-        }
-        if (job->kind == CONFIGURE_CLEAR) {
-            mutation_barrier(job->credentials_epoch);
-            xSemaphoreTake(s_mutation_lock, portMAX_DELAY);
-            esp_err_t cleared = job->credentials_epoch == atomic_load(&s_credentials_epoch)
-                                    ? slate_store_tuya_clear()
-                                    : ESP_ERR_INVALID_STATE;
-            xSemaphoreGive(s_mutation_lock);
-            if (cleared == ESP_ERR_INVALID_STATE) {
-                slate_api_refuse(job->request, "409 Conflict", "stale_configuration");
-            } else if (cleared != ESP_OK) {
-                slate_state_provider_set_status(SLATE_TUYA_PROVIDER_ID,
-                                                SLATE_PROVIDER_ERROR);
-                slate_api_refuse(job->request, "500 Internal Server Error",
-                                 "store_failed");
-            } else {
-                if (s_commands != NULL) {
-                    const command_t wake = {.kind = CMD_WAKE};
-                    xQueueSend(s_commands, &wake, 0);
-                }
-                reset_catalog(atomic_load(&s_credentials_epoch));
-                httpd_resp_set_status(job->request, "204 No Content");
-                httpd_resp_send(job->request, NULL, 0);
-            }
-            httpd_req_async_handler_complete(job->request);
-            epoch_work_end(ACTIVE_CONFIG);
-            wipe_job(job);
-            free(job);
-            continue;
-        }
-        slate_tuya_error_kind_t kind = SLATE_TUYA_ERR_NONE;
-        esp_err_t tested =
-            slate_tuya_client_test(job->region, job->access_id, job->secret,
-                                   job->uid, &kind);
-        esp_err_t stored = ESP_OK;
+        /* Superseded before it started: skip the cloud test entirely. The
+         * same check runs again under the lock before anything is stored. */
         xSemaphoreTake(s_mutation_lock, portMAX_DELAY);
-        bool current = job->credentials_epoch == atomic_load(&s_credentials_epoch);
-        if (tested == ESP_OK && current) {
-            stored = slate_store_tuya_set(job->region, job->access_id, job->secret,
-                                          job->uid);
-        }
+        bool current = intent_is_current_locked(job);
         xSemaphoreGive(s_mutation_lock);
-
         if (!current) {
             slate_api_refuse(job->request, "409 Conflict", "stale_configuration");
-        } else if (tested != ESP_OK && kind == SLATE_TUYA_ERR_AUTH) {
-            slate_api_refuse(job->request, "422 Unprocessable Content",
-                             "tuya_auth_failed");
-        } else if (tested != ESP_OK && kind == SLATE_TUYA_ERR_QUOTA) {
-            slate_api_refuse(job->request, "422 Unprocessable Content", "tuya_quota");
-        } else if (tested != ESP_OK) {
-            slate_api_refuse(job->request, "502 Bad Gateway", "tuya_unreachable");
-        } else if (stored != ESP_OK) {
-            slate_api_refuse(job->request, "500 Internal Server Error", "store_failed");
+        } else if (job->kind == CONFIGURE_CLEAR) {
+            run_clear(job);
         } else {
-            slate_state_provider_set_status(SLATE_TUYA_PROVIDER_ID,
-                                            SLATE_PROVIDER_CONNECTING);
-            if (s_commands != NULL) {
-                const command_t wake = {.kind = CMD_WAKE};
-                xQueueSend(s_commands, &wake, 0);
-            }
-            /* Drop any cached catalog from the previous project: those names
-             * and categories belong to credentials that just stopped being
-             * the ones in the store. */
-            reset_catalog(atomic_load(&s_credentials_epoch));
-            httpd_resp_set_status(job->request, "204 No Content");
-            httpd_resp_send(job->request, NULL, 0);
+            run_set(job);
         }
-
-        httpd_req_async_handler_complete(job->request);
-        epoch_work_end(ACTIVE_CONFIG);
-        wipe_job(job);
-        free(job);
+        finish_job(job);
     }
 }
 
 static esp_err_t disconnect_handler(httpd_req_t *req)
 {
-    uint32_t intent_epoch = mutation_begin();
-    slate_provider_status_t previous_status =
-        slate_state_provider_status(SLATE_TUYA_PROVIDER_ID);
-    slate_state_provider_set_status(SLATE_TUYA_PROVIDER_ID,
-                                    SLATE_PROVIDER_UNCONFIGURED);
-    slate_action_provider_unavailable(SLATE_TUYA_PROVIDER_ID, "unconfigured");
-    if (s_commands != NULL) {
-        xQueueReset(s_commands);
-    }
-    if (s_catalog_jobs != NULL) {
-        xQueueReset(s_catalog_jobs);
-    }
     configure_job_t *job = calloc(1, sizeof(*job));
     if (job == NULL) {
-        slate_state_provider_set_status(SLATE_TUYA_PROVIDER_ID, previous_status);
         return slate_api_send_json(req, NULL);
     }
     job->kind = CONFIGURE_CLEAR;
-    job->credentials_epoch = intent_epoch;
     esp_err_t err = httpd_req_async_handler_begin(req, &job->request);
     if (err != ESP_OK) {
-        slate_state_provider_set_status(SLATE_TUYA_PROVIDER_ID, previous_status);
         wipe_job(job);
         free(job);
         return slate_api_send_json(req, NULL);
     }
-    if (xQueueSend(s_config_jobs, &job, 0) != pdTRUE) {
-        slate_state_provider_set_status(SLATE_TUYA_PROVIDER_ID, previous_status);
+    if (!intent_enqueue(job)) {
         slate_api_refuse(job->request, "503 Service Unavailable", "tuya_busy");
-        httpd_req_async_handler_complete(job->request);
-        wipe_job(job);
-        free(job);
+        finish_job(job);
     }
     return ESP_OK;
 }
@@ -1699,11 +1851,17 @@ static esp_err_t dispatch(void *ctx, uint32_t id, const slate_action_request_t *
     snprintf(command.resource, sizeof(command.resource), "%s", request->resource);
 
     /* Never block the bus: a full queue is a device already several taps
-     * behind rather than something to wait for. */
-    /* Put a tap ahead of periodic sweep work. The action bus owns the visible
+     * behind rather than something to wait for.
+     *
+     * Taps go to the back of the queue, in the order they were made. Each one
+     * holds the poller for a cloud round trip, so taps pile up behind it, and
+     * a LIFO queue would replay "20 %, then 80 %" as 80 then 20 — leaving the
+     * light on the value the person moved away from. Taps still beat the
+     * sweep: the poller drains the queue before it starts one, and a sweep in
+     * progress yields to anything waiting. The action bus owns the visible
      * three-second timeout; the copied deadline prevents late queue work from
      * reaching the cloud or acknowledging a stale action. */
-    if (xQueueSendToFront(s_commands, &command, 0) != pdTRUE) {
+    if (xQueueSend(s_commands, &command, 0) != pdTRUE) {
         return ESP_ERR_NO_MEM;
     }
     return ESP_OK;
@@ -1922,6 +2080,12 @@ esp_err_t slate_tuya_selftest(void)
           "a maximum-length cloud id round-trips exactly");
     CHECK(!encode_resource_id(longest_device, true, encoded, sizeof(encoded)),
           "an over-limit humidity id is refused without truncation");
+
+    CHECK(slate_tuya_client_uid_valid("eu1588925778000Abc_d-e.f~") &&
+              !slate_tuya_client_uid_valid("someone@example.com") &&
+              !slate_tuya_client_uid_valid("eu158 8925778") &&
+              !slate_tuya_client_uid_valid(".."),
+          "the route refuses a UID the client cannot sign");
 
     CHECK(slate_tuya_classify("dj") == SLATE_TUYA_CLASS_LIGHT &&
               slate_tuya_classify("cl") == SLATE_TUYA_CLASS_COVER &&

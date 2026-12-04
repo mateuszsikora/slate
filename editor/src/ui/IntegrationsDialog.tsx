@@ -517,6 +517,7 @@ function tuyaError(error: unknown): string {
   if (error.code === 'tuya_quota') return 'Tuya cloud subscription or quota problem — check iot.tuya.com.'
   if (error.code === 'tuya_unreachable') return 'Could not reach the Tuya cloud.'
   if (error.code === 'tuya_busy') return 'Panel busy — try again.'
+  if (error.code === 'uid_invalid') return 'The app account UID is the ID shown on iot.tuya.com under the linked app account, not an e-mail address.'
   if (TUYA_FIELD_CODES.has(error.code)) return 'Check the four fields.'
   if (error.code === 'unreachable') return 'The panel stopped answering while testing the connection.'
   return `Tuya could not be configured (${error.code}).`

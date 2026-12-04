@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import { ApiError, type Binding, type ProviderStatus, type Resource, type ResourceCatalog } from '../lib/api'
-import { providerLabel } from '../lib/providers'
+import { catalogPollDelay, providerLabel } from '../lib/providers'
 
 interface Props {
   binding: Binding
@@ -48,14 +48,15 @@ export function ResourcePicker({
       return
     }
     let cancelled = false
-    const delays = provider === 'tuya' ? [0, 500, 1000, 2000, 4000] : [0]
     const load = async () => {
       setCatalogState('loading')
       setCatalogMessage('')
+      const started = Date.now()
       try {
-        for (const [attempt, waitMs] of delays.entries()) {
-          if (waitMs > 0) await delay(waitMs)
-          if (cancelled) return
+        // A catalog that says "loading" is asked again until it is ready or
+        // failed, for as long as catalogPollDelay allows: the panel builds a
+        // Tuya catalog with one cloud call per device, so that can take a while.
+        for (let attempt = 0; ; attempt++) {
           const catalog = await onLoadResources(provider)
           if (cancelled) return
           setResources(catalog.resources)
@@ -68,11 +69,15 @@ export function ResourcePicker({
             setCatalogMessage(`The ${providerLabel(provider)} catalog refresh failed.`)
             return
           }
-          setCatalogState(catalog.resources.length > 0 ? 'refreshing' : 'loading')
-          if (attempt === delays.length - 1) {
+          const wait = provider === 'tuya' ? catalogPollDelay(attempt, Date.now() - started) : null
+          if (wait === null) {
             setCatalogState('error')
-            setCatalogMessage('The Tuya catalog is still loading. Try again in a moment.')
+            setCatalogMessage(`The ${providerLabel(provider)} catalog is still loading. Try again in a moment.`)
+            return
           }
+          setCatalogState(catalog.resources.length > 0 ? 'refreshing' : 'loading')
+          await delay(wait)
+          if (cancelled) return
         }
       } catch (error) {
         if (!cancelled) {
@@ -132,7 +137,13 @@ export function ResourcePicker({
         />
       </label> : null}
 
-      {catalogState === 'loading' ? <p className="catalog-note">Loading resources…</p> : null}
+      {catalogState === 'loading' ? (
+        <p className="catalog-note">
+          {provider === 'tuya'
+            ? 'Loading devices from the Tuya cloud… This can take up to a minute on an account with many devices.'
+            : 'Loading resources…'}
+        </p>
+      ) : null}
       {catalogState === 'refreshing' ? <p className="catalog-note">Showing saved resources while the Tuya catalog refreshes…</p> : null}
       {catalogState === 'error' ? (
         <div className="catalog-note catalog-note--error">

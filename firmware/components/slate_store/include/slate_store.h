@@ -405,7 +405,14 @@ esp_err_t slate_store_tuya_get(char *region, size_t region_len,
  */
 bool slate_store_tuya_is_set(void);
 
-/** @brief Forget the Tuya credentials. */
+/**
+ * @brief Forget the Tuya credentials.
+ *
+ * Every field is erased even when an earlier one fails, and the first error is
+ * returned. An error does not mean the set survived: if any field went,
+ * slate_store_tuya_is_set() already answers false, as the next boot will.
+ * It still answers true only when nothing was erased.
+ */
 esp_err_t slate_store_tuya_clear(void);
 
 /* --- Station addressing (§9.6, §4.1) ------------------------------------ */

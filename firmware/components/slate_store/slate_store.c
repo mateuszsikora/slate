@@ -1147,7 +1147,14 @@ esp_err_t slate_store_tuya_clear(void)
         first_err = uid_err;
     }
 
-    if (first_err == ESP_OK) {
+    /* The cache follows what the next boot will find, not whether every erase
+     * succeeded. Each erase commits on its own, so one that removed its field
+     * has already broken the tuple, and slate_store_init() counts a tuple
+     * missing any field as unset. Only when all four failed is the set still
+     * whole, and only then does it stay set. */
+    bool any_erased = region_err == ESP_OK || access_id_err == ESP_OK ||
+                      secret_err == ESP_OK || uid_err == ESP_OK;
+    if (any_erased) {
         LOCK();
         s_tuya_set = false;
         UNLOCK();
