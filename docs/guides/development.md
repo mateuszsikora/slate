@@ -70,7 +70,7 @@ idf.py -p /dev/ttyACM0 flash monitor            # Linux
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every pull request and on every push to `main`, with no path filters: a skipped required check stays pending for ever. Its jobs:
+`.github/workflows/ci.yml` runs on every pull request and on every push to `main`, with no path filters: a workflow skipped by a path filter leaves its required check pending for ever. Its jobs:
 
 | Job | What it does |
 |---|---|
@@ -78,6 +78,7 @@ idf.py -p /dev/ttyACM0 flash monitor            # Linux
 | `editor` | `tools/editor/build.sh`, then `npm test` in `editor/`, and reports the gzipped bundle against its budget without failing on it. |
 | `firmware (development)`, `firmware (release)` | build both variants in the `espressif/idf:v5.5.5` container with ccache; check that `dependencies.lock` did not change and that the variant's optimisation level is the intended one; report the image size against the application slot. The development leg also compiles the self-tests listed in the workflow, together with the PWM variant. |
 | `flasher` | assembles the flashing page and the update manifest from the release image with `tools/flasher/build.sh 0.0.0-ci`. |
+| `docs` | runs the documentation check's own tests, then `tools/docs/check.py`: on a pull request against its base, on a push to `main` only the integrity checks. See [documentation.md](documentation.md#how-the-check-works). |
 | `ci` | the gate. It fails when any job above failed or was cancelled. **It is the only required check** on `main`; the jobs are not required one by one, because a matrix leg renamed by a matrix change would block every merge. |
 
 A green `ci` proves that the image links, not that the panel works.
@@ -92,4 +93,4 @@ Pushing a tag `v<version>` runs `.github/workflows/release.yml`: it builds the r
 
 ## Hooks
 
-The repository installs no git hooks. The documentation check runs in CI on pull requests, not as a hook, for the reason in [documentation.md](documentation.md#how-the-check-works).
+The repository installs no git hooks. The documentation check runs in CI, on pull requests and on pushes to `main`, not as a hook, for the reason in [documentation.md](documentation.md#how-the-check-works).

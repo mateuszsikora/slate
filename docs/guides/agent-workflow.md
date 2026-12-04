@@ -129,6 +129,7 @@ The body contains:
 - `Closes #<issue-number>`, or `Refs #<issue-number>` and what remains when the PR does only part of the issue.
 - What changed and why, in prose.
 - **How this was verified** — the actual commands run and what was observed. If the panel was involved, say what appeared on the screen.
+- **Documentation** — the template's checkboxes: `python3 tools/docs/check.py` passes, and which documents now say what is true, or why nothing needed one. The contract is in [`AGENTS.md`](../../AGENTS.md#documentation-contract).
 - Anything left open, any deviation from the design document, and any decision a reviewer should sanity-check.
 - For a spike issue (M0), the written answer belongs in `docs/spikes/s<n>.md` in the same PR, with the measured numbers. A spike PR without numbers is not done.
 

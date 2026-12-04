@@ -30,6 +30,19 @@ leaving the section thin. An unverified change is reviewable; an unverified
 change described as working is not.
 -->
 
+## Documentation
+
+<!--
+Every change that alters behaviour updates the document that owns it, in this
+pull request: AGENTS.md, "Documentation contract", says which. Tick what holds
+and fill in the blanks; delete the lines that do not apply.
+-->
+
+- [ ] `python3 tools/docs/check.py` passes on this branch, rebased on or merged with the current `main`
+- [ ] The documents this changes say what is now true: …
+- [ ] Removed behaviour is removed from the documentation too
+- [ ] No behaviour changes, so no documentation: …
+
 ## Left open
 
 <!--

@@ -8,7 +8,7 @@ For anyone who changes code here and has to say how it was verified. It lists ev
 |---|---|---|---|
 | Editor | `npm test` in `editor/` | Node.js 24. No panel. | yes, in the `editor` job |
 | External API reference client | `python3 -m unittest discover -s tools/direct -p 'test_*.py'` | Python 3 | no |
-| Documentation check | `python3 -m unittest discover -s tools/docs -p 'test_*.py'` | Python 3 and git | no |
+| Documentation check | `python3 -m unittest discover -s tools/docs -p 'test_*.py'` | Python 3 and git | yes, the `docs` job |
 | Firmware self-tests | a self-test build, flashed, and its boot log read | ESP-IDF and a panel | compiled only, 12 of 18 |
 | Milestone acceptance | the procedure in [m1-exit-test.md](../m1-exit-test.md) | a panel | no |
 

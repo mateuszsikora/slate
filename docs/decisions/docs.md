@@ -60,6 +60,14 @@ The firmware self-tests are compiled into the files they test, inside `#ifdef SL
 
 **Rejected:** moving the self-tests into separate files so a file-name pattern could see them, because they are about 7,200 lines in 40 files and they test `static` functions: every one of those functions would have to lose `static` or gain a test-only header, and the image would change shape to suit the check.
 
+## Agents read the contract from AGENTS.md alone
+
+Status: decided (this pull request)
+
+`AGENTS.md` carries the contract and its "You changed → You must also update" table, and `CLAUDE.md` is a symlink to it, so Claude Code, Codex and any other agent read one file. It stays short and links into `docs/` for the reasoning.
+
+**Rejected:** a path-scoped rule file for Claude Code (`.claude/rules/` with `paths:`) that restates the table when a source file is edited, because it would be a third copy of the map that nothing checks, read by one agent only, while `tools/docs/check.py` already names the document a change needs.
+
 ## The check runs in CI, not as a git hook
 
 Status: decided (this pull request)

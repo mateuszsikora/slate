@@ -1,7 +1,7 @@
 ---
 name: create-pr
 description: Open a pull request on Slate (mateuszsikora/slate), the ESP32-S3 dashboard panel firmware and editor, or rewrite the title and description of an existing one, following this repository's CONTRIBUTING.md. Use whenever the user asks to open, create or ship a PR, push work for review, or fix up a PR's title or description in this repository. Prefer it over generic PR or commit skills here.
-allowed-tools: Read, Grep, Glob, Write, Bash(git status:*), Bash(git fetch:*), Bash(git log:*), Bash(git diff:*), Bash(git show:*), Bash(git rev-list:*), Bash(git rev-parse:*), Bash(git merge-base:*), Bash(git merge-tree:*), Bash(git branch --show-current), Bash(git branch -m:*), Bash(git switch -c:*), Bash(git ls-files:*), Bash(git ls-remote:*), Bash(git remote get-url:*), Bash(git add --:*), Bash(git commit -F:*), Bash(git commit --amend -F:*), Bash(git push -u origin:*), Bash(git config --get:*), Bash(gpgconf --kill gpg-agent), Bash(gh auth status:*), Bash(gh repo view:*), Bash(gh pr list:*), Bash(gh pr view:*), Bash(gh pr create:*), Bash(gh pr edit:*), Bash(gh issue list:*), Bash(gh issue view:*), Bash(gh label list:*), Bash(tools/editor/build.sh), Bash(tools/fonts/generate.sh), Bash(tools/tz/generate.sh), Bash(tools/flasher/build.sh:*), Bash(npm test), Bash(node --version), Bash(idf.py build), Bash(idf.py --version), Bash(python3 -m unittest:*), Bash(shellcheck:*), Bash(actionlint:*), Bash(gzip -9 -n -c editor/dist/index.html), Bash(wc -c), Bash(grep:*), Bash(mkdir -p .context/pr)
+allowed-tools: Read, Grep, Glob, Write, Bash(git status:*), Bash(git fetch:*), Bash(git log:*), Bash(git diff:*), Bash(git show:*), Bash(git rev-list:*), Bash(git rev-parse:*), Bash(git merge-base:*), Bash(git merge-tree:*), Bash(git branch --show-current), Bash(git branch -m:*), Bash(git switch -c:*), Bash(git ls-files:*), Bash(git ls-remote:*), Bash(git remote get-url:*), Bash(git add --:*), Bash(git commit -F:*), Bash(git commit --amend -F:*), Bash(git push -u origin:*), Bash(git config --get:*), Bash(gpgconf --kill gpg-agent), Bash(gh auth status:*), Bash(gh repo view:*), Bash(gh pr list:*), Bash(gh pr view:*), Bash(gh pr create:*), Bash(gh pr edit:*), Bash(gh issue list:*), Bash(gh issue view:*), Bash(gh label list:*), Bash(tools/editor/build.sh), Bash(tools/fonts/generate.sh), Bash(tools/tz/generate.sh), Bash(tools/flasher/build.sh:*), Bash(npm test), Bash(node --version), Bash(idf.py build), Bash(idf.py --version), Bash(python3 -m unittest:*), Bash(python3 tools/docs/check.py:*), Bash(python3 tools/docs/decisions_index.py:*), Bash(shellcheck:*), Bash(actionlint:*), Bash(gzip -9 -n -c editor/dist/index.html), Bash(wc -c), Bash(grep:*), Bash(mkdir -p .context/pr)
 ---
 
 # Open a pull request on Slate
@@ -92,13 +92,15 @@ Run what the change touches, from the repository root unless a command says othe
 | `tools/flasher/**`, `tools/ota/manifest.py`, `flasher/**`, `firmware/partitions.csv` | After the release build: `tools/flasher/build.sh 0.0.0-ci firmware/build-release` | The manifest offsets check passes; `flasher/dist/manifest.json` is written. |
 | `*.sh` | `shellcheck <file>` | No findings in changed lines. |
 | `.github/workflows/**` | `actionlint` | Clean. The real run is the PR's own CI. |
-| Markdown | Check every relative link and `#anchor` you added or touched; `grep -rn` for other places that state what you changed | No dead link; no older text left contradicting the new one (the #194 lesson). |
+| Any change | `python3 tools/docs/check.py`, on the branch as it will be pushed, rebased on or merged with the current `main` | `docs-check: â€¦ each with the documentation it needs`. Otherwise update each document it names, per `AGENTS.md`, "Documentation contract", and run it again. |
+| `tools/docs/**` | `python3 -m unittest discover -s tools/docs -p 'test_*.py'` | `OK`. |
+| Markdown | The documentation check covers links, anchors and paths. `grep -rn` for other places that state what you changed | No older text left contradicting the new one (the #194 lesson). |
 | A new library, font or seeded asset in the firmware image | Check `THIRD_PARTY_NOTICES.md` and `LICENSES/` | An entry plus the licence text, in this PR. |
 | A spike (`spike:`) | `docs/spikes/s<n>.md` | The written answer with measured numbers. |
 
 Traps specific to this repository:
 
-- **A clean checkout cannot build the firmware.** The fonts (`firmware/components/slate_theme/assets/`) and the editor bundle (`editor/dist/index.html`) are generated and gitignored. If either is missing, run `tools/fonts/generate.sh` and `tools/editor/build.sh` first. Otherwise the firmware build fails with an error that does not name the cause.
+- **A clean checkout cannot build the firmware.** The fonts (`firmware/components/slate_theme/assets/`) and the editor bundle (`editor/dist/index.html`) are generated and gitignored. If either is missing, run `tools/fonts/generate.sh` and `tools/editor/build.sh` first; the firmware build stops and names the script.
 - **`idf.py` is not on `PATH`** until `export.sh` is sourced. `command not found` means the check was not run; it does not mean the check passed.
 - **A stale `firmware/sdkconfig`** makes a `sdkconfig.defaults` change silently do nothing, because ESP-IDF reads the defaults only when no `sdkconfig` exists. Delete `firmware/sdkconfig` (gitignored) and rebuild.
 - **`-DSLATE_<X>_SELFTEST=` with an empty value does not turn a self-test off.** Components test `if(DEFINED â€¦)`, the CMake cache keeps the definition, and the "production" image goes on running tests at every boot. The same cache makes self-tests pile up: building `ONKYO` and then `TUYA` in one directory gives an image with both, and its `0 failure(s)` no longer speaks for one component. Build each self-test in its own `build-selftest-<x>/`, never in `build/`. To check: `grep SELFTEST firmware/build/CMakeCache.txt`.
@@ -170,6 +172,8 @@ Closes #<n>      (or Refs #<n>; omit the line when there is no issue)
 
 ## 7. Push
 
+If anything changed since step 3, run `python3 tools/docs/check.py` again first; push only when it passes, or when the PR opens as a draft that says it does not.
+
 ```bash
 git push -u origin <branch>
 ```
@@ -205,6 +209,10 @@ Closes #<n>      (or Refs #<n> and what remains; or "No issue behind this one â€
 
 <The exact commands from step 3 and what they printed: test counts, sizes, `selftest: 0 failure(s)`, log excerpts in fenced blocks. Then, plainly, what was not verified. "Not run on a panel" belongs here when it is true.>
 
+## Documentation
+
+<The template's checkboxes, ticked only where true: the documentation check passed (quote its last line), the documents that now say what is true and what each gained, removed behaviour removed from them, or why no behaviour changed. Delete the lines that do not apply.>
+
 ## Left open
 
 <For a draft: what is missing, first. Then out-of-scope work with its issue number, follow-ups, deviations from DESIGN.md, and anything a reviewer should check rather than trust. "Nothing." is a fine answer.>
@@ -227,6 +235,7 @@ Closes #<n>      (or Refs #<n> and what remains; or "No issue behind this one â€
 - [ ] Every commit in range follows step 6: format, imperative mood, body wrapped at 72, why rather than what, `Closes`/`Refs` last.
 - [ ] Someone who never saw this conversation understands the PR.
 - [ ] Every verification claim was run in this session, and what was not run is stated.
+- [ ] `python3 tools/docs/check.py` passed on the branch as pushed, and the Documentation section names the documents that changed.
 - [ ] `Closes` only if the issue is fully done; otherwise `Refs`. No invented issue.
 - [ ] Applicable contracts are met: notices and licence, lock committed, spike numbers.
 - [ ] No `Co-Authored-By` naming a tool, and no "Generated with" line, in the commits or the body.

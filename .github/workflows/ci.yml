@@ -1,11 +1,11 @@
 # Slate CI — the build gate that section 6 of docs/guides/agent-workflow.md asks for
 # and nothing enforced.
 #
-# This checks compilation and nothing else. That section is explicit that a
-# successful compile is not verification of firmware behaviour, so a green check here
-# does not satisfy any issue's "Done when" — the panel is still verified by flashing
-# it. What CI buys is that a broken build arrives before review rather than after
-# somebody pulls.
+# This checks compilation, and that a change carries its documentation (the docs
+# job), and nothing else. That section is explicit that a successful compile is not
+# verification of firmware behaviour, so a green check here does not satisfy any
+# issue's "Done when" — the panel is still verified by flashing it. What CI buys is
+# that a broken build arrives before review rather than after somebody pulls.
 #
 # It does catch one class of failure that nobody can catch locally. firmware/sdkconfig
 # is gitignored and every developer has one, and ESP-IDF consults SDKCONFIG_DEFAULTS
@@ -383,13 +383,38 @@ jobs:
           path: flasher/dist/*
           retention-days: 14
 
+  # The documentation contract: docs/guides/documentation.md, "How the check works".
+  # On a pull request it compares the branch with its base. On a push to main nothing
+  # has changed against main itself, so only the integrity checks speak, and they
+  # catch two pull requests that each passed alone and broke the tree together
+  # (docs/decisions/docs.md). Full history, because a shallow clone has no merge
+  # base. Actions sets CI, so SKIP_DOCS_CHECK is ignored here. The base goes through
+  # the environment: github.base_ref is empty on a push, and --base origin/ would
+  # make the check exit 2.
+  docs:
+    name: docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Check-script tests
+        run: python3 -m unittest discover -s tools/docs -p 'test_*.py'
+
+      - name: Documentation contract
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'origin/main' }}
+        run: python3 tools/docs/check.py --base "$BASE"
+
   # Require this one in branch protection, not the jobs above. Matrix leg names change
   # whenever the matrix does, and a required check that no longer exists blocks every
   # merge until someone edits the repository settings.
   ci:
     name: ci
     runs-on: ubuntu-latest
-    needs: [fonts, editor, firmware, flasher]
+    needs: [fonts, editor, firmware, flasher, docs]
     if: always()
     steps:
       - name: Gate

@@ -19,4 +19,4 @@ What lives where. Each fact lives in one of these documents; the others link to 
 | [`spikes/`](spikes/s1.md) | Records of the M0 spikes S-1 to S-4, with what was measured. |
 | [`m1-exit-test.md`](m1-exit-test.md) | Record and procedure of the M1 acceptance test on hardware. |
 
-Outside `docs/`: [`README.md`](../README.md) is the entry point for someone installing a panel, [`CONTRIBUTING.md`](../CONTRIBUTING.md) the rules for a change, [`SECURITY.md`](../SECURITY.md) the security policy and [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md) every third-party component in a release with its version and licence.
+Outside `docs/`: [`README.md`](../README.md) is the entry point for someone installing a panel, [`CONTRIBUTING.md`](../CONTRIBUTING.md) the rules for a change, [`AGENTS.md`](../AGENTS.md) (with `CLAUDE.md` a symlink to it) the instructions for coding agents and the table of which document a change must update, [`SECURITY.md`](../SECURITY.md) the security policy and [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md) every third-party component in a release with its version and licence.
