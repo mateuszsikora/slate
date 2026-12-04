@@ -273,6 +273,8 @@ gh api -X POST repos/mateuszsikora/slate/issues/<N>/labels -f 'labels[]=<label>'
 
 Do not change a ready PR to a draft, or the reverse, without telling the user.
 
+**A `Refs` PR on a claimed issue.** If the PR says `Refs #N` and the issue carries `in-progress` for this work, run `gh issue edit N --remove-label in-progress`. Then comment on the issue with the PR link and what remains. The issue stays open after the merge, so nobody else would ever remove the label. While the PR is open, it keeps other agents off the issue (`docs/agent-workflow.md` §2). A `Closes` PR needs nothing: the issue closes on merge.
+
 ## 10. Report
 
 Answer in the user's language:
