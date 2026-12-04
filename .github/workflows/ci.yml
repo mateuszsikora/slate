@@ -243,6 +243,7 @@ jobs:
                  -DSLATE_UI_SELFTEST=1 \
                  -DSLATE_BRIGHTNESS_SELFTEST=1 \
                  -DSLATE_COREDUMP_SELFTEST=1 \
+                 -DSLATE_TUYA_SELFTEST=1 \
                  build
 
       # Component Manager re-solves dependencies and rewrites dependencies.lock

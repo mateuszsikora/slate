@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import { ApiError, normalizeResourceCatalog } from '../src/lib/api.ts'
-import { providerReason } from '../src/lib/providers.ts'
+import { CATALOG_LOADING_LIMIT_MS, catalogPollDelay, providerReason } from '../src/lib/providers.ts'
 
 test('a legacy resource response is accepted as a ready catalog', () => {
   assert.deepEqual(normalizeResourceCatalog({ resources: [] }), {
@@ -30,4 +30,18 @@ test('Tuya provider reasons are distinct and disappear on recovery', () => {
   assert.match(providerReason('quota')!, /quota/)
   assert.notEqual(providerReason('auth'), providerReason('quota'))
   assert.equal(providerReason(undefined), null)
+})
+
+test('the picker keeps polling a loading catalog for a minute, not seconds', () => {
+  assert.equal(catalogPollDelay(0, 0), 500)
+  assert.equal(catalogPollDelay(1, 500), 1000)
+  assert.equal(catalogPollDelay(5, 10_000), 2000)
+  let elapsed = 0
+  let attempt = 0
+  for (let wait = catalogPollDelay(attempt, elapsed); wait !== null; wait = catalogPollDelay(++attempt, elapsed)) {
+    assert.ok(wait > 0)
+    elapsed += wait
+  }
+  assert.equal(elapsed, CATALOG_LOADING_LIMIT_MS)
+  assert.ok(attempt > 20)
 })

@@ -11,3 +11,23 @@ export function providerReason(reason: string | undefined): string | null {
   if (reason === 'quota') return 'The Tuya cloud subscription or quota is unavailable. Check the project at iot.tuya.com.'
   return `Tuya reported ${reason}. Reconnect the integration if the problem continues.`
 }
+
+/**
+ * How long the picker keeps asking while a catalog says it is still loading.
+ * The panel builds a Tuya catalog with one cloud call per device on the
+ * account, each over its own TLS handshake, so a first build for a house of
+ * devices takes tens of seconds, not the few a local provider needs.
+ */
+export const CATALOG_LOADING_LIMIT_MS = 60_000
+
+/**
+ * The wait before asking again after `attempt` answers that said "loading",
+ * `elapsedMs` into the wait, or null once the limit is spent. Quick at first,
+ * so a warm cache shows at once, then a steady two seconds.
+ */
+export function catalogPollDelay(attempt: number, elapsedMs: number): number | null {
+  const remaining = CATALOG_LOADING_LIMIT_MS - elapsedMs
+  if (remaining <= 0) return null
+  const wait = attempt === 0 ? 500 : attempt === 1 ? 1000 : 2000
+  return Math.min(wait, remaining)
+}

@@ -370,7 +370,9 @@ Tuya cloud — a token fetch and a device listing — and persisted; existing
 working credentials survive every failed request. Refusals are `400`
 (`region_required`, `region_unknown`, `access_id_required`,
 `access_id_too_long`, `secret_required`, `secret_too_long`, `uid_required`,
-`uid_too_long`, plus the usual body errors), `422` (`tuya_auth_failed`,
+`uid_too_long`, `uid_invalid` for a UID with anything but letters, digits,
+`-`, `_`, `.` and `~` in it — an account e-mail, usually — plus the usual
+body errors), `422` (`tuya_auth_failed`,
 `tuya_quota`), `502 tuya_unreachable`, `503 tuya_busy` and `500
 store_failed`. `tuya_quota` is the cloud project's plan — the free IoT Core
 trial expires — and the same condition later turns a working provider's

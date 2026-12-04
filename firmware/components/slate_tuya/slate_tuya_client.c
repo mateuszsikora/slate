@@ -784,7 +784,7 @@ static esp_err_t request(slate_tuya_client_handle_t h, int method, const char *p
         /* A bounded action is allowed to use a proactive token, never to spend
          * its delivery budget acquiring one or retrying a rejected token. */
         if (deadline_us > 0 && !token_fresh(h)) {
-            *kind = SLATE_TUYA_ERR_NETWORK;
+            *kind = SLATE_TUYA_ERR_NOT_READY;
             err = ESP_ERR_INVALID_STATE;
             break;
         }
@@ -801,6 +801,17 @@ static esp_err_t request(slate_tuya_client_handle_t h, int method, const char *p
         bool token_invalid = false;
         err = perform(h, method, method_name, path, body, true, resp,
                       request_timeout_ms, out_body, kind, &token_invalid);
+        if (token_invalid && deadline_us > 0) {
+            /* A bounded action does not retry, but it must not leave the
+             * rejected token looking fresh either: every later tap would meet
+             * the same refusal until the sweep happened to refresh it. Drop
+             * it, and report what this is — a token the next sweep replaces,
+             * not credentials a person has to re-enter. */
+            ESP_LOGW(TAG, "%s: token rejected; dropped for the next sweep to replace", path);
+            h->access_token[0] = '\0';
+            *kind = SLATE_TUYA_ERR_NOT_READY;
+            break;
+        }
         if (err == ESP_OK || !token_invalid || attempt == 1 || deadline_us > 0) {
             break;
         }
@@ -814,6 +825,11 @@ static esp_err_t request(slate_tuya_client_handle_t h, int method, const char *p
     explicit_bzero(resp, BODY_MAX);
     free(resp);
     return err;
+}
+
+bool slate_tuya_client_uid_valid(const char *uid)
+{
+    return path_segment_valid(uid);
 }
 
 esp_err_t slate_tuya_client_request(slate_tuya_client_handle_t h, int method,
@@ -843,8 +859,10 @@ esp_err_t slate_tuya_client_test(const char *region, const char *access_id, cons
     }
     slate_tuya_client_handle_t h = NULL;
     /* A create() failure here is a malformed field, not a Tuya answer:
-     * ESP_ERR_INVALID_ARG comes back with err_kind still NONE, which the route
-     * maps to its invalid_config refusal. */
+     * ESP_ERR_INVALID_ARG comes back with err_kind still NONE. The POST /tuya
+     * route refuses every field create() checks — region, lengths and the
+     * UID's characters — before it queues the test, so a person never sees
+     * this case. */
     esp_err_t err = slate_tuya_client_create(region, access_id, secret, uid, &h);
     if (err != ESP_OK) {
         return err;

@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "cJSON.h"
@@ -41,6 +42,9 @@ typedef enum {
     SLATE_TUYA_ERR_AUTH,      /* token rejected, sign invalid — needs a person */
     SLATE_TUYA_ERR_QUOTA,     /* Tuya "permission deny"/trial-expired error codes */
     SLATE_TUYA_ERR_API,       /* other non-success API envelope */
+    SLATE_TUYA_ERR_NOT_READY, /* action path only: no usable token held right now;
+                               * the next sweep acquires one — transient, and says
+                               * nothing about the credentials or the network */
 } slate_tuya_error_kind_t;
 
 /* One signed request. path includes the query string. body may be NULL (GET).
@@ -55,13 +59,22 @@ esp_err_t slate_tuya_client_request(slate_tuya_client_handle_t h,
 /* Action-only request path. Requires an already-fresh token, performs no
  * token refresh/retry, and bounds the HTTP call to the remaining monotonic
  * deadline. This prevents a cloud command from landing after the action bus
- * has already reported a timeout. */
+ * has already reported a timeout. A token that is not fresh, or that the
+ * cloud rejects, fails the call as SLATE_TUYA_ERR_NOT_READY; a rejected one is
+ * also dropped, so the next sweep acquires a new one instead of every later
+ * tap meeting the same refusal. */
 esp_err_t slate_tuya_client_request_until(slate_tuya_client_handle_t h,
                                           int method,
                                           const char *path, const char *body,
                                           int64_t deadline_us,
                                           cJSON **out_body,
                                           slate_tuya_error_kind_t *err_kind);
+
+/* Whether `uid` can be signed into a request path as it stands: RFC 3986
+ * unreserved characters only, the rule create() applies. The POST /tuya route
+ * uses it to refuse an e-mail address or a stray space with a 400 before any
+ * cloud call, instead of after one. */
+bool slate_tuya_client_uid_valid(const char *uid);
 
 /* Validates credentials without a full client: fetch token + one device-list page.
  * Used by the POST /tuya route before storing. */
