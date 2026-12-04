@@ -551,6 +551,22 @@ class Integrity(unittest.TestCase):
         self.repo.write("src/other.c", "/* the recipe in docs/DESIGN.md */\n")
         self.assertEqual(self.problems(), [])
 
+    def test_history_may_name_a_missing_document_but_not_link_it(self) -> None:
+        self.repo.write("docs/decisions/docs.md",
+                        "# Documentation\n\n**Rejected:** a hand-kept docs/decisions/INDEX.md.\n")
+        self.repo.write("docs/spikes/s1.md", "# S-1\n\nThe rule in `docs/agent-workflow.md` §6.\n")
+        self.assertNotIn("does not exist", "\n".join(self.problems()))
+        self.repo.write("docs/spikes/s1.md", "# S-1\n\n[The rule](../agent-workflow.md).\n")
+        self.assertProblem("docs/spikes/s1.md:3: link to ../agent-workflow.md")
+
+    def test_a_url_to_another_repository_is_not_ours(self) -> None:
+        self.repo.write("src/other.c",
+                        "/* https://github.com/espressif/esp-idf/blob/v5.5.5/docs/en/gone.md#x */\n")
+        self.assertEqual(self.problems(), [])
+        self.repo.write("src/other.c",
+                        "/* https://github.com/mateuszsikora/slate/blob/main/docs/gone.md */\n")
+        self.assertProblem("src/other.c:1: docs/gone.md does not exist")
+
     def test_a_line_number_link_fails(self) -> None:
         self.repo.write("docs/a.md", "See docs/decisions/docs.md:12 for why.\n")
         self.assertProblem("points at a line number")

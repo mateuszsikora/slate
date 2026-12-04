@@ -1,6 +1,7 @@
-# Slate CI — the build gate docs/guides/agent-workflow.md §6 asks for and nothing enforced.
+# Slate CI — the build gate that section 6 of docs/guides/agent-workflow.md asks for
+# and nothing enforced.
 #
-# This checks compilation and nothing else. §6 of that document is explicit that a
+# This checks compilation and nothing else. That section is explicit that a
 # successful compile is not verification of firmware behaviour, so a green check here
 # does not satisfy any issue's "Done when" — the panel is still verified by flashing
 # it. What CI buys is that a broken build arrives before review rather than after

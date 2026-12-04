@@ -23,12 +23,13 @@ run, these are set aside on the source side:
   cite, or a similar pin (BUMP_RULES).
 
 Then, whatever changed, the integrity checks run on the whole tree: relative
-Markdown links and anchors, `docs/<file>.md` paths named anywhere and their
-`#anchor` references in code, no
-links into Markdown by line number, `DESIGN.md §N` and `ADR-N` references that
+Markdown links and anchors; `docs/<file>.md` paths named anywhere but in the
+records and decisions (HISTORY), and their `#anchor` references in code; no
+links into Markdown by line number; `DESIGN.md §N` and `ADR-N` references that
 name a heading that exists (in code, a bare `§N` counts as DESIGN.md unless an
-RFC is named on that line or the five above it), the decisions index, the ownership-map table in
-docs/features/README.md against RULES, and the form of docs/invariants.md.
+RFC is named on that line or the five above it); the decisions index; the
+ownership-map table in docs/features/README.md against RULES; and the form of
+docs/invariants.md.
 
 Exit codes:
   0  every changed path has the documentation it needs and the tree is intact
@@ -614,12 +615,18 @@ def _comment_scan_files(files: list[str]) -> list[str]:
     return [f for f in files if not f.endswith(".md") and _scanned(f)]
 
 
+# A repository-relative `docs/<file>.md`, or the same file in a GitHub URL to
+# this repository (`https://github.com/{{REPO}}/blob/<ref>/docs/API.md`, as the
+# release notes template writes it). Other repositories' docs are not ours.
+REPO_SLUGS = ("mateuszsikora/slate", "{{REPO}}")
+_DOC_REF = (r"(?:(?<![\w/.-])|github\.com/(?:" + "|".join(re.escape(r) for r in REPO_SLUGS)
+            + r")/blob/[^/\s]+/)(docs/[\w-][\w./-]*\.md)")
+
+
 def check_code_anchors(root: Path, files: list[str]) -> list[str]:
     """`docs/...md#anchor` references outside Markdown name a heading that exists."""
     problems = []
-    # A repository-relative path, or this repository's file in a GitHub URL
-    # (`.../blob/<ref>/docs/API.md#<anchor>`, as the release notes template writes it).
-    ref_re = re.compile(r"(?:(?<![\w/.-])|(?<=/blob/)[^/\s]+/)(docs/[\w-][\w./-]*\.md)#([\w-]+)")
+    ref_re = re.compile(_DOC_REF + r"#([\w-]+)")
     for f in _comment_scan_files(files):
         text = _read_text(root, f)
         if text is None or "docs/" not in text:
@@ -635,11 +642,16 @@ def check_code_anchors(root: Path, files: list[str]) -> list[str]:
     return problems
 
 
-_DOC_PATH_RE = re.compile(r"(?:(?<![\w/.-])|(?<=/blob/)[^/\s]+/)(docs/[\w-][\w./-]*\.md)\b")
+_DOC_PATH_RE = re.compile(_DOC_REF + r"\b")
+
+# History: records of what was measured, and decisions with what they rejected
+# or replaced. Both name documents that no longer exist, and neither is
+# rewritten as the tree changes. A link from them is still checked.
+HISTORY = r"^docs/(decisions/|spikes/|m1-exit-test\.md$)"
 
 
 def check_doc_paths(root: Path, files: list[str]) -> list[str]:
-    """Every `docs/<file>.md` named anywhere, as a link or in plain text, exists.
+    """Every `docs/<file>.md` named anywhere but in history, as a link or in plain text, exists.
 
     Code, configuration and comments name documents by repository path. A
     document that moves or disappears would otherwise leave those paths behind
@@ -648,7 +660,7 @@ def check_doc_paths(root: Path, files: list[str]) -> list[str]:
     problems = []
     for f in files:
         # .gitignore holds patterns, not references to documents.
-        if not _scanned(f) or f.endswith(".gitignore"):
+        if not _scanned(f) or f.endswith(".gitignore") or re.match(HISTORY, f):
             continue
         text = _read_text(root, f)
         if text is None or "docs/" not in text:

@@ -68,12 +68,13 @@ One or two paragraphs of reasoning.
 - The heading states what was decided, not the question.
 - The first line under it is `Status: decided|postponed|superseded (#PR-or-issue)`.
 - A superseded decision links its replacement by heading anchor, never by line number.
+- A decision may name a path that no longer exists, in plain text: what was rejected or replaced often does not. A link from it must still resolve.
 
 `python3 tools/docs/decisions_index.py` regenerates the index; commit it with the decision. A new domain file needs an entry in `DOMAINS` in that script, or the check fails.
 
 ### Records
 
-[`docs/spikes/`](../spikes/s1.md) and [`m1-exit-test.md`](../m1-exit-test.md) record what was measured and when. They are not rewritten as the code changes; a later measurement is a new record.
+[`docs/spikes/`](../spikes/s1.md) and [`m1-exit-test.md`](../m1-exit-test.md) record what was measured and when. They are not rewritten as the code changes; a later measurement is a new record. A record may therefore name a path that has since moved or gone, in plain text; a link from it must still resolve.
 
 ## Style
 
@@ -106,7 +107,8 @@ Run it before you finish. It exits 0 when every changed path has the documentati
 **Integrity checks** run on the whole tree every time, whatever changed:
 
 - every relative Markdown link points to a file that exists and, for a Markdown file, to a heading that exists, using GitHub's anchors; fenced and inline code are skipped;
-- every `docs/<file>.md` named anywhere, in a link or in plain text such as a code comment or Kconfig help, exists, so a document cannot move and leave its old path behind; and every `docs/<file>.md#<anchor>` in code names a heading that exists;
+- every `docs/<file>.md` named anywhere, in a link or in plain text such as a code comment or Kconfig help, exists, so a document cannot move and leave its old path behind. The decisions and the records are exempt, because they are history (`HISTORY` in the script). A GitHub URL counts when it points into this repository; another repository's `docs/` is not checked;
+- every `docs/<file>.md#<anchor>` in code names a heading that exists;
 - nothing points into a Markdown file by line number (`file.md:12`, `#L12`);
 - every `DESIGN.md §N` names a numbered heading of `DESIGN.md`. In code, a bare `§N` counts as one too, unless an RFC is named within five lines above it;
 - every `ADR-N` names an `ADR-N` heading in `DESIGN.md` or `docs/decisions/`;
@@ -136,5 +138,6 @@ Restate the change in the "You changed → You must also update" table of `AGENT
 - **The catch-all cannot tell whether the new document describes the path that changed.**
 - **A file with several owners passes with any owner's document,** right or wrong.
 - **The bare `§N` rule is a heuristic, wrong both ways.** A section of a document other than `DESIGN.md` or an RFC, cited by bare number in code, reads as a `DESIGN.md` section. And a real `DESIGN.md` section cited within five lines below a mention of an RFC is not checked at all.
+- **History keeps old paths.** A decision or a record that names a document in plain text still names the old path after the document moves, and nothing flags it; only its links are checked.
 - **It does not compare versions with what they describe.** It makes a pinned dependency's bump touch `THIRD_PARTY_NOTICES.md`; it does not read the version there.
 - **Agent tooling restates normative files and can go stale silently.** `AGENTS.md`, `.claude/skills/create-pr/SKILL.md` and any path-scoped rules repeat parts of this guide and of `CONTRIBUTING.md`; nothing compares them. Where they disagree, this guide and `CONTRIBUTING.md` win.
