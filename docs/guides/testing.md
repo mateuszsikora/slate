@@ -30,7 +30,7 @@ For anyone who changes code here and has to say how it was verified. It lists ev
 
 ## Firmware self-tests
 
-The firmware's tests are compiled into the components they test, inside `#ifdef SLATE_<X>_SELFTEST` blocks, because most of what they test is `static`. Each runs at boot when its flag is defined and logs one line per check and then a summary such as `selftest: 32 checks, 0 failure(s)`; the exact summary wording differs between components. The list of flags, with what each one exercises, is the comment at the top of `firmware/main/CMakeLists.txt`.
+The firmware's tests are compiled into the components they test, inside `#ifdef SLATE_<X>_SELFTEST` blocks, because most of what they test is `static`. Each runs at boot when its flag is defined and logs one line per check and then a summary such as `selftest: 32 checks, 0 failure(s)`; the exact summary wording differs between components. The comment at the top of `firmware/main/CMakeLists.txt` lists the flags with what each one exercises, except `SLATE_SETUP_SELFTEST` and `SLATE_WS_SELFTEST`. `SLATE_SETUP_SELFTEST` is defined and described in `firmware/components/slate_setup/CMakeLists.txt`. `SLATE_WS_SELFTEST` has no description in either file; it runs `slate_ws_selftest()` in `firmware/components/slate_ws/slate_ws.c`, which checks the WebSocket server's invariants that need no external client.
 
 Build each self-test in a directory of its own, then install it:
 

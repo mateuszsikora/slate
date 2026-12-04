@@ -91,7 +91,7 @@ Every setting is optional and an omitted one is not the same as a zero.
 | `brightness_night` | 0–100 | backlight between `night_start` and `night_end` |
 | `night_start`, `night_end` | `"HH:MM"` | local time, and they may wrap midnight |
 | `screen_off_after` | integer minutes | blank the screen after this much inactivity. `0` means never |
-| `wake_on_touch` | boolean | whether a touch on a blanked screen wakes it instead of acting on a tile |
+| `wake_on_touch` | boolean | whether a touch wakes a screen `screen_off_after` turned off. A touch on a dark screen never reaches a tile, whatever this says; with `false` the screen stays dark until a configuration is published, setup details appear, or the panel restarts |
 
 **A brightness percentage is on or off on a board as it ships.** The backlight
 is a binary output on the CH422G expander there, so any value above zero is full
@@ -104,8 +104,17 @@ firmware built with the option that names that pin. Both are optional and both
 are in [`backlight-dimming.md`](guides/backlight-dimming.md); nothing in this document
 changes when you do them, the percentages simply start meaning what they say.
 
-The screen never blanks while the panel is in setup mode — the whole point of
-that mode is an address somebody can read.
+Nothing checks these values when a document is validated, and none of them has
+an error code: a document with a bad one is accepted. The panel handles it when
+it applies the settings — a level outside 0–100 becomes the nearest valid one, a
+night window with a missing, malformed or repeated time is ignored, a
+`screen_off_after` below 1 means never, and a value of the wrong JSON type
+counts as omitted. [brightness-user.md](features/brightness-user.md#set-the-day-and-night-brightness)
+has the exact rules.
+
+The screen is at full brightness and never blanks while the panel shows its
+setup details or the factory reset screen — the whole point of setup mode is an
+address somebody can read.
 
 ## The system bar
 
@@ -118,7 +127,7 @@ bar. After 16 px margins on both sides, its usable 768 px are twelve gapless
 |-------------|--------------|---------|
 | `clock` | none | local time from `settings.timezone` |
 | `title` | none | current page title, falling back to its id |
-| `page_indicator` | none | exact `current/total` text on multi-page dashboards; empty on one page |
+| `page_indicator` | none | the current page and the page count as `N / M`, such as `2 / 3`, on multi-page dashboards; empty on one page |
 | `badge` | `provider` required, `label` optional | provider caption and status dot |
 | `sensor`, `light`, `cover` | `provider` and `resource` required, `label` optional | that resource's state, over its name |
 
@@ -228,7 +237,9 @@ render the nearest variant they do have.
 | 2×2 | large icon, brightness, colour temperature where supported | `set_brightness`, `set_color_temperature` |
 
 Controls the resource does not advertise are hidden rather than shown inert. A
-light with no brightness capability is a tile that toggles.
+1×2 tile renders the 1×1 variant and a 4×1 tile the 2×1 variant. Only the 1×1
+and 1×2 tiles toggle: at 2×1, 4×1 and 2×2 a tap does nothing, so a light with no
+brightness capability has no control at those sizes and belongs on a 1×1 tile.
 
 ### `cover`
 
@@ -296,7 +307,7 @@ grammar is `<host>/<role>:<index>`:
 
 | `role` | Component type | Reads |
 |--------|----------------|-------|
-| `switch` | `light` | the relay; a tile that toggles |
+| `switch` | `light` | the relay; a 1×1 tile toggles it |
 | `power` | `sensor` | instantaneous draw, W |
 | `voltage` | `sensor` | mains, V |
 | `temperature` | `sensor` | the device's own, °C |
@@ -307,10 +318,10 @@ is the channel, so a Plus 2PM is `switch:0` and `switch:1` while a single
 relay has only `:0`. Both Shelly generations use these ids; the panel discovers
 which dialect a host speaks and a dashboard never says.
 
-A relay advertises `toggle` and `set_power` and nothing else, so a `switch`
-bound to a 2×1 `light` tile renders without a brightness slider — the control
-is hidden rather than shown inert, as it is for any resource that does not
-advertise it.
+A relay advertises `toggle` and `set_power` and nothing else, so bind a
+`switch` to a 1×1 `light` tile. On a 2×1 tile the brightness slider is hidden
+rather than shown inert, as it is for any resource that does not advertise it,
+and a tap does not toggle, so the tile has no control at all.
 
 A role the device does not measure, such as `voltage` on an unmetered relay,
 never produces a value at all, so its tile keeps the placeholder naming
@@ -344,16 +355,19 @@ a binding names the device id directly:
 
 What maps onto the panel's tiles: lights (`toggle`, `set_power`, and — where
 the device declares the data points — brightness and colour temperature),
-covers (`open`, `stop`, `close`, and position where declared), and sensors for
+covers (`open`, `stop`, `close`, and position where declared — `stop` is
+advertised, but a tile never sees a Tuya cover moving, so its stop button can
+never be tapped, and a 1×1 cover tile does not react to a tap), and sensors for
 temperature, humidity and metered power. A dual temperature/humidity sensor is
 two resources, because one resource carries one reading — the bare device id
 for temperature, `<device id>/humidity` for the other, and the picker offers
 both.
 
 A device in a category the panel has no vocabulary for does not appear in the
-picker and cannot be bound; the mappings above are the whole of what the
-provider promises, and a category outside them renders no tile rather than a
-wrong one.
+picker. A binding written by hand to one is accepted, but the provider never
+publishes it, so its tile keeps the `tuya:<device id>` placeholder rather than
+rendering a wrong one; the mappings above are the whole of what the provider
+promises.
 
 ### Which Home Assistant entities can be bound
 
@@ -474,7 +488,7 @@ Like `shelly`, the `onkyo` provider has no configuration of its own — the
 binding is how the panel learns a receiver exists. The grammar is `<host>/<role>`:
 
 ```json
-{"id": "t1", "type": "light", "pos": [0, 0], "size": [2, 2],
+{"id": "t1", "type": "light", "pos": [0, 0], "size": [2, 1],
  "binding": {"provider": "onkyo", "resource": "192.168.1.60/main"},
  "label": "Onkyo", "icon": "volume-high"}
 ```
@@ -493,9 +507,10 @@ state and one continuous level. Give it `icon: volume-high` so the tile does not
 look like a lamp.
 
 **Size it 2×1, not 2×2.** Both draw the slider, but the 2×2 variant captions it
-`BRIGHTNESS` and adds a colour-temperature row — the caption is a component
-talking about lights, and on a receiver it is simply the wrong word. The 2×1
-variant is the same control with no caption at all.
+`BRIGHTNESS` — the caption is a component talking about lights, and on a
+receiver it is simply the wrong word. The 2×1 variant is the same control with
+no caption at all. Neither size turns the receiver on or off; a second, 1×1
+`light` tile bound to the same `main` does.
 
 `mute` is a scene: it flashes when tapped and shows nothing afterwards. Bind
 `volume` next to it, which reads `Muted` while mute is on.
@@ -560,7 +575,7 @@ returns no presentation text, so the editor can phrase and translate its own.
 | `schema_required`, `schema_invalid` | missing, or not a positive integer |
 | `schema_too_new` | newer than this firmware understands |
 | `theme_required`, `theme_not_found` | missing, or not a theme this firmware carries |
-| `pages_required` | missing, not an array, or empty |
+| `pages_required` | `pages` missing or not an array; a page that is not an object, has no non-empty string `id`, or has `tiles` that is not an array. An empty `pages` array is refused only as `home_page_not_found` |
 | `duplicate_page_id` | two pages share an `id` |
 | `home_page_not_found` | `home_page` names no page |
 | `bar_required` | `bar` is present but is not an array |

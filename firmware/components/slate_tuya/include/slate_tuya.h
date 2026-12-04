@@ -99,8 +99,9 @@ esp_err_t slate_tuya_start(void);
  * slate_tuya_start() so the poller is not competing for the tables. It
  * restores the empty binding set it found. ESP_FAIL if any case failed.
  *
- * The DP mapping itself is slate_tuya_map's to check — on the host, where a
- * fixture can run against real cJSON. What only this component can verify is
+ * The DP mapping itself is slate_tuya_map's to check, with fixtures against
+ * real cJSON in slate_tuya_map_selftest(), which this runs first; there is no
+ * host test of it. What only this component can verify is
  * the seam around it: the `/humidity` resource codec (the map module selects
  * the reading, this component returns the unsuffixed cloud id) and the
  * status the store holds for a provider with credentials but no bindings.

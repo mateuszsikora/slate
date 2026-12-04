@@ -114,7 +114,7 @@ inactivity timer, the setup-card protection in §9.4 and the `settings` in a
 dashboard document are the same on both boards; `brightness_day` and
 `brightness_night` simply start meaning what they say.
 
-Three details are worth knowing:
+Five details are worth knowing:
 
 - **The enable still carries lit-or-dark.** Firmware asserts EXIO2 before a
   non-zero duty and releases it after a zero one. A firmware built with this

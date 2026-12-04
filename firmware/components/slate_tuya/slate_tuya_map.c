@@ -6,12 +6,13 @@
  * A Tuya device exposes numbered data points (DP 1, DP 20, …), and the numbers
  * are reassigned per model — occasionally per firmware revision of the same
  * model. The only stable identity a DP has is the string `code` in the
- * device's functions spec (`GET /v1.0/devices/{id}/functions`), which is why
- * slate_tuya_map_functions() learns each device's spelling of the codes it
- * cares about and everything afterwards keys on those strings. A hardcoded
- * "DP 20 is brightness" table would silently command the wrong datapoint on
- * the next model; a missed code merely leaves a capability unadvertised, which
- * §7.1 renders as a missing slider rather than a wrong action.
+ * device's specification (`GET /v1.1/devices/{id}/specifications`), which is
+ * why slate_tuya_map_specification() learns each device's spelling of the
+ * codes it cares about and everything afterwards keys on those strings. A
+ * hardcoded "DP 20 is brightness" table would silently command the wrong
+ * datapoint on the next model; a missed code merely leaves a capability
+ * unadvertised, which §7.1 renders as a missing slider rather than a wrong
+ * action.
  *
  * The same caution applies in the other direction: alias tables
  * (switch_led/switch/switch_led_1, bright_value_v2/bright_value, …) exist

@@ -440,9 +440,9 @@ static esp_err_t refuse_ota_error(httpd_req_t *req, const char *what, esp_err_t 
         return slate_api_refuse_and_close(req, "400 Bad Request", "invalid_image");
 
     case ESP_ERR_OTA_ROLLBACK_INVALID_STATE:
-        /* Reachable once #12 enables rollback: ESP-IDF refuses to write a new
-         * image while the running one is still pending verification. Named so
-         * the answer says what to wait for instead of looking like a fault. */
+        /* Rollback is on, so ESP-IDF refuses to write a new image while the
+         * running one is still pending verification. Named so the answer says
+         * what to wait for instead of looking like a fault. */
         return slate_api_refuse_and_close(req, "409 Conflict", "pending_verify");
 
     case ESP_ERR_NO_MEM:

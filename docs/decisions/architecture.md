@@ -30,7 +30,7 @@ Second consequence: anything not anticipated cannot be built. This is intentiona
 
 Status: decided (#42), made provider-neutral in #77
 
-The UI runtime does not know Home Assistant, MQTT or any other automation protocol. It consumes normalized resource state and emits semantic actions through a narrow provider interface. The bundled `direct` provider, the Home Assistant provider, the Shelly provider and the Tuya cloud provider implement that interface.
+The UI runtime does not know Home Assistant, MQTT or any other automation protocol. It consumes normalized resource state and emits semantic actions through a narrow provider interface. The bundled `direct` provider, the Home Assistant provider, the Shelly provider, the Onkyo provider and the Tuya cloud provider implement that interface.
 
 Consequence: a component asks to `toggle` a light; it never constructs a Home Assistant `call_service` frame. Adding another system means writing an adapter, not forking the component library or the configuration parser. Home Assistant is the first production integration, not a runtime dependency.
 

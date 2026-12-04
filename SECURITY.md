@@ -48,8 +48,10 @@ triage, so this list exists to save both.
   it and never returns it, but it cannot narrow it. The README asks for a
   dedicated `system-users` account for exactly this reason.
 - **The Tuya provider is a cloud dependency, and it is optional.** While it is
-  configured the panel sends signed HTTPS requests to the Tuya OpenAPI every
-  five seconds. The region, Access ID, Access Secret and account UID live in
+  configured and a dashboard binds at least one Tuya device, the panel sends
+  signed HTTPS requests to the Tuya OpenAPI every five seconds; with nothing
+  bound it calls the cloud only to refresh the picker's device list and to test
+  credentials. The region, Access ID, Access Secret and account UID live in
   NVS and are validated before they replace working ones. Authenticated reads
   return only configuration state, region, and UID; the Access ID and Access
   Secret are never returned. Browser-to-panel setup still uses Slate's plain

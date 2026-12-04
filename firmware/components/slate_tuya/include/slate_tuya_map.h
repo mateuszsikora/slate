@@ -4,9 +4,10 @@
  * This module is deliberately free of ESP-IDF, FreeRTOS and networking: it
  * takes parsed cJSON and produces slate_state.h vocabulary, nothing else. That
  * is what lets the one piece of the provider where "a wrong number on a wall"
- * lives be exercised on the host, because Tuya has no trustworthy simulator
- * and the scaling rules below are exactly the kind of code that passes review
- * and fails on hardware.
+ * lives be exercised against fixtures with no device and no network, because
+ * Tuya has no trustworthy simulator and the scaling rules below are exactly
+ * the kind of code that passes review and fails on hardware. Those fixtures
+ * run on the panel, in slate_tuya_map_selftest(); there is no host test.
  */
 
 #pragma once
@@ -78,8 +79,9 @@ typedef struct {
 esp_err_t slate_tuya_map_specification(const char *category, const cJSON *functions_result,
                                        const cJSON *status_result, slate_tuya_dps_t *out);
 
-/* Compatibility helper for callers still using the legacy /functions
- * endpoint. It treats that array as both schemas; new discovery code must use
+/* Map a single functions array, treating it as both schemas. Only the
+ * provider selftest calls it; discovery and polling read
+ * `GET /v1.1/devices/{id}/specifications` and use
  * slate_tuya_map_specification(). */
 esp_err_t slate_tuya_map_functions(const char *category, const cJSON *functions_result,
                                    slate_tuya_dps_t *out);

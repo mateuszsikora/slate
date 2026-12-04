@@ -105,10 +105,10 @@ const char *slate_wifi_error_str(slate_wifi_error_t err);
 typedef enum {
     SLATE_WIFI_STATE_STOPPED = 0,  /**< before slate_wifi_init() */
     SLATE_WIFI_STATE_UNCONFIGURED, /**< no credentials — §9.4's first branch */
-    SLATE_WIFI_STATE_CONNECTING,   /**< cold boot, inside the three attempts */
+    SLATE_WIFI_STATE_CONNECTING,   /**< cold boot, not yet connected */
     SLATE_WIFI_STATE_CONNECTED,
     SLATE_WIFI_STATE_RETRYING,     /**< lost at runtime, inside the backoff */
-    SLATE_WIFI_STATE_FAILED,       /**< the three attempts failed; still retrying */
+    SLATE_WIFI_STATE_FAILED,       /**< the third attempt failed; lasts until the next attempt */
 } slate_wifi_state_t;
 
 /** @brief A short lowercase name for logs and for #6's screen. */

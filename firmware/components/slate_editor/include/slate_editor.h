@@ -21,8 +21,9 @@
  * to `/slate/www/index.html.gz` when the copy stored there is not the copy it
  * carries. What is served is the file, which keeps §10's meaning intact: a
  * later asset manager (§15) or file endpoint can replace it without a reflash,
- * and this component will leave a replacement alone until the image's own
- * bundle changes again.
+ * and this component will leave a replacement alone as long as it is the same
+ * size as the image's own bundle and that bundle has not changed; a stored file
+ * of any other size is overwritten at the next boot.
  *
  * The image's copy is also the answer to the failure §9.2 names for the setup
  * page — "LittleFS is what a bad OTA or a first flash is most likely to leave

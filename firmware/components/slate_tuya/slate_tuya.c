@@ -2040,8 +2040,8 @@ esp_err_t slate_tuya_start(void)
  * What only this component can verify without a cloud: the resource-id split
  * (the map module selects the reading; this component decides which resource
  * asked for it), the seam fixtures through the live store registration, and
- * the status the store holds. The DP vocabulary itself is slate_tuya_map's
- * host test.
+ * the status the store holds. The DP vocabulary itself is checked by
+ * slate_tuya_map_selftest(), which this runs first.
  */
 esp_err_t slate_tuya_selftest(void)
 {

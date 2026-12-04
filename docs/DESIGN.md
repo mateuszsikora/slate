@@ -525,7 +525,7 @@ A provider is the adapter between one upstream system and the runtime. Version 1
 
 1. report lifecycle status;
 2. accept the set of resource ids referenced by the active configuration;
-3. deliver normalized resource snapshots or diffs into the state store;
+3. deliver complete normalized resource snapshots into the state store; an upstream that sends diffs has them expanded inside its adapter;
 4. accept a semantic action request from the action bus;
 5. report whether that request failed or was accepted while a later state update confirms the result.
 
@@ -554,12 +554,12 @@ Every snapshot has common identity and presentation fields plus kind-specific st
 }
 ```
 
-`provider`, `resource`, `kind`, `available` and `state` are required. `name`, `area` and `capabilities` are optional; absent capabilities mean read-only. A complete snapshot replaces the previous one. Internal diffs are allowed between an adapter and the store, but the store always exposes a complete current value to components.
+`provider`, `resource`, `kind`, `available` and `state` are required. `name`, `area` and `capabilities` are optional; absent capabilities mean read-only. A complete snapshot replaces the previous one. The store accepts nothing else: an adapter whose upstream sends diffs expands them itself and publishes the result, so the store always exposes a complete current value to components.
 
 `kind` is semantic, not the native upstream domain. Version 1 defines the shapes needed by the component library:
 
 - `light`: `state.power` is `on` or `off`; optional `brightness` and `color_temperature` exist only with matching capabilities.
-- `cover`: position and movement state; actions are `toggle`, `open`, `stop` and `close` when advertised.
+- `cover`: position and movement state; actions are `toggle`, `open`, `stop`, `close` and `set_position` when advertised.
 - `sensor`: numeric or textual `value`, optional `unit`, optional `measurement` such as `temperature`, `humidity`, `pressure` or `power`, and optional `category`.
 - `scene`: stateless; the only action is `activate`.
 
@@ -615,7 +615,7 @@ The body is the snapshot from §5.2 without `provider`, which is fixed to `direc
 
 After validation and enqueueing, the endpoint returns `202 {"resource":"living-room"}`. Publishing an id not referenced by the active configuration returns `404 resource_not_bound`; this prevents an unbounded LAN client from filling PSRAM. A kind different from the active component binding returns `409 kind_mismatch`. Malformed common or kind-specific state returns `400 invalid_state`. None disturbs the last confirmed value.
 
-To receive actions, one authenticated device-WebSocket client sends `{"type":"provider_attach","provider":"direct"}`. A second attachment receives `{"type":"error","error":"provider_busy"}`. An attachment that names no provider, or one this firmware does not implement, is refused in the same shape with §5.2's `provider_required` and `provider_not_found` — the question is the same one `GET /resources` asks, so the answer keeps the same name rather than growing a second vocabulary for the WebSocket. Re-attaching is not an error for the client that already holds the attachment; the rule is that two processes cannot both operate the same light, and a repeat from the one that holds it is not a second process. There is deliberately no acknowledgement frame: attaching moves the provider from `degraded` to `online`, so the `status` frame that follows carries the fact a consumer was asking about. The device then sends the `action` event from §4.2. `action_result` with `success:false` and an optional stable `error` string reverts immediately; `success:true` acknowledges delivery, and the next published snapshot confirms state. If the attached client disconnects, the provider becomes `degraded`: published state remains valid, while new actions fail immediately rather than waiting three seconds.
+To receive actions, one authenticated device-WebSocket client sends `{"type":"provider_attach","provider":"direct"}`. A second attachment receives `{"type":"error","error":"provider_busy"}`. An attachment that names no provider, or one this firmware does not implement, is refused in the same shape with §5.2's `provider_required` and `provider_not_found` — the question is the same one `GET /resources` asks, so the answer keeps the same name rather than growing a second vocabulary for the WebSocket. Re-attaching is not an error for the client that already holds the attachment; the rule is that two processes cannot both operate the same light, and a repeat from the one that holds it is not a second process. There is deliberately no acknowledgement frame: attaching moves the provider from `degraded` to `online`, so for a client signed in with the device token the `status` frame that follows carries the fact it was asking about. A session on an External API key receives no `status` frames; for it, success is the absence of an error frame. The device then sends the `action` event from §4.2. `action_result` with `success:false` and an optional stable `error` string reverts immediately; `success:true` acknowledges delivery, and the next published snapshot confirms state. If the attached client disconnects, the provider becomes `degraded`: published state remains valid, while new actions fail immediately rather than waiting three seconds.
 
 This path deliberately has no broker, callback URL, persistence, arbitrary HTTP polling or discovery protocol. The Integrations view explains the direction, creates/revokes scoped keys and gives a concrete publish example. A future REST polling source is a separate provider because intervals, HTTP credentials, JSON selection and transformation are a different contract rather than options on this one. MQTT is likewise added only when a real integration needs it.
 
@@ -650,9 +650,12 @@ manager handoff failure after persistence returns `500 reload_failed`.
 
 `GET /ha` returns `{"configured":true,"url":"..."}` or the same shape with
 `configured:false` and a null URL. It never returns the token. `DELETE /ha`
-erases both values, tears down the live connection and returns `204`.
+erases both values, tears down the live connection and returns `204`. A failed
+erase is `500 store_failed`; a full configuration-work queue after the erase is
+`503 ha_busy`, and then the credentials are gone but the live connection runs on
+until the next reload.
 
-Reconnect with exponential backoff: 1 s → 2 → 4 → 8 → 15 → 30 s (ceiling). `auth_invalid` is not retried forever: it moves the provider to `error` until credentials change. A network or HA restart moves it through `offline` and `connecting` while the last confirmed states remain visible as stale.
+Reconnect with exponential backoff: 1 s → 2 → 4 → 8 → 15 → 30 s (ceiling). `auth_invalid` is not retried forever: it moves the provider to `error` until `POST /ha` or `DELETE /ha` changes the credentials. The block is held in memory only, so a reboot tries the stored token once more. A network or HA restart moves it through `offline` and `connecting` while the last confirmed states remain visible as stale.
 
 ### 5.6 Home Assistant state mapping
 
@@ -748,7 +751,7 @@ The cost is the argument for the provider boundary. `libslate_shelly.a` measures
 
 ### 5.10 Onkyo provider
 
-The second adapter that reaches a device by itself, and the first that does not poll. eISCP is a small binary frame over TCP 60128 with no credential in it, and a receiver **announces itself**: turn the volume knob on the front panel and an `MVL` frame arrives unasked. So this adapter holds the socket open and publishes what comes, asking outright once per connection and then once a minute as a safety net.
+The second adapter that reaches a device by itself, and the first that does not poll. eISCP is a small binary frame over TCP 60128 with no credential in it, and a receiver **announces itself**: turn the volume knob on the front panel and an `MVL` frame arrives unasked. So this adapter holds the socket open and publishes what comes, asking outright for power, volume, mute and input once per connection, and then for power, volume and input once a minute as a safety net.
 
 That is why it was built second rather than instead. §5.9 proved the provider boundary carries a poller, and §5.1's five operations say nothing about who speaks first — but a boundary that had only ever carried pollers would not have been evidence of much. This one exercises the other direction and needed no change to the core to do it.
 
@@ -761,11 +764,11 @@ That is why it was built second rather than instead. §5.9 proved the provider b
 
 `main` is the receiver as a `light`, `input` is the selected input as a `sensor`, `input:<code>` is a `scene` that selects one, and `mute` is a `scene` that toggles. `<code>` is eISCP's own selector byte — `2b` for NET, `24` for FM — rather than a name this firmware would have to keep in step with a vocabulary it does not own.
 
-**A receiver is published as a `light`.** §5.2 has four kinds and none of them is an amplifier. `light` is the one whose shape fits — a thing that is on or off with one continuous level — and mapping volume onto `brightness` is what gets §7.1's slider instead of a row of blind step buttons. The tile wants to be 2×1 rather than 2×2 — both draw the slider, but §7.1's 2×2 variant captions it `BRIGHTNESS` and adds a colour-temperature row, and a component talking about lights is the one thing this mapping cannot afford on screen. It carries `icon: volume-high` so the screen does not claim it is a lamp. A media-player component is §15's, and when it exists this adapter changes its `kind` and nothing else; that it can is the argument for ADR-3 rather than a workaround for it.
+**A receiver is published as a `light`.** §5.2 has four kinds and none of them is an amplifier. `light` is the one whose shape fits — a thing that is on or off with one continuous level — and mapping volume onto `brightness` is what gets §7.1's slider instead of a row of blind step buttons. The tile wants to be 2×1 rather than 2×2 — both draw the slider, but §7.1's 2×2 variant captions it `BRIGHTNESS` (its colour-temperature row stays hidden, since `main` advertises no `set_color_temperature`), and a component talking about lights is the one thing this mapping cannot afford on screen. It carries `icon: volume-high` so the screen does not claim it is a lamp. A media-player component is §15's, and when it exists this adapter changes its `kind` and nothing else; that it can is the argument for ADR-3 rather than a workaround for it.
 
 Volume is sent as the percentage itself, one for one. A TX-8270 answers `MVL56` — 86 — while its own `NRI` reports `volmax="82"`, so the two are not the same number and neither is reliably the scale; a receiver clamps what it cannot do, and a predictable mapping is worth more than a guessed one. The consequence is worth stating rather than leaving to be discovered: the slider is an absolute volume with no ceiling of its own, and dragging it to the top asks for the loudest thing the receiver can do.
 
-**A connection attempt is bounded by hand.** `SO_SNDTIMEO` does not apply to `connect()` — lwIP consults it only on the send path — so a blocking connect is bounded by SYN retransmission, which at this project's `CONFIG_LWIP_TCP_SYNMAXRTX` of 12 is minutes rather than seconds. That is not merely slow: the task is not in `select()` or reading its queue while it runs, so one unplugged receiver would deafen the adapter to a tap meant for a working one. The attempt is therefore non-blocking and joins the `select()` the loop already performs.
+**A connection attempt is bounded by hand.** `SO_SNDTIMEO` does not apply to `connect()` — lwIP consults it only on the send path — so a blocking connect is bounded by SYN retransmission, which at this project's `CONFIG_LWIP_TCP_SYNMAXRTX` of 12 is minutes rather than seconds. That is not merely slow: the task is not in `select()` or reading its queue while it runs, so one unplugged receiver would deafen the adapter to a tap meant for a working one. The attempt is therefore non-blocking and waits in a `select()` of its own for at most 2 s. That bounds it without unblocking the task: for those 2 s, and for the `getaddrinfo()` before them, the task still reads nothing, so it starts an attempt only when no command is waiting in its queue.
 
 **Nothing is published before the receiver has answered once.** §5.2 has no spelling for "not told yet", and a light defaulting to off would be a claim rather than an absence — the same question §5.9 settled the same way, and the tile keeps §3.3's placeholder until the first frame arrives.
 
@@ -840,7 +843,7 @@ Rebuilds must be memory-idempotent. After 500 cycles the free LVGL heap returns 
 |---------|-----------|
 | setup   | the device runs its own access point and serves the setup page. The screen shows the SSID, the password if one is set, the address and a WiFi QR — section 9 |
 | normal  | dashboard; touch emits semantic actions for bound resources |
-| edit    | top bar reads "edit mode", touch emits no provider actions, live preview of changes |
+| edit    | the default top bar reads `EDIT MODE` (a dashboard with its own bar layout shows no marker), touch emits no provider actions, live preview of changes |
 | offline | one or more providers unreachable: only their tiles are dimmed, indicators identify them, last known values remain visible but clearly stale |
 | error   | no configuration or incompatible schema: instructions and device address on screen |
 
@@ -959,7 +962,7 @@ Steps 6–8 are M6 and later. From M1 the setup page carries the WiFi form and n
 | | |
 |---|---|
 | SSID | `slate-<mac6>` — the last three bytes of the base MAC in lowercase hex, the same name as `slate-<mac6>.local` (§4.3) without its `.local` suffix, so one panel is called one thing everywhere |
-| Password | **none by default.** WPA2 can be provisioned in a custom build with `SLATE_SETUP_AP_PASSWORD`; there is no runtime setter in API v1. A configured value lives in NVS and is printed on the setup screen next to the SSID. The 8-character floor is the standard's, not ours |
+| Password | **none by default.** WPA2 is set through `setup_password` in `POST /wifi`, for which the setup page has a field, and takes effect the next time the access point comes up; a custom build can also provision it with `SLATE_SETUP_AP_PASSWORD`. A configured value lives in NVS and is printed on the setup screen next to the SSID. The 8-character floor is the standard's, not ours |
 | Address | `192.168.4.1`, the `esp_netif` default, kept because it is the address people already recognise from every other device that does this |
 | DHCP | served by the device, which is also the gateway |
 | Portal | a DNS responder answering every query with the device address, so phones open the page unprompted |
@@ -984,12 +987,12 @@ Failures are named, not generic, and the vocabulary is shared with `/info.networ
 
 | `last_error` | On screen |
 |---|---|
-| `bad_password` | Wrong password for `<ssid>` |
-| `not_found`    | `<ssid>` is not in range |
-| `no_ip`        | Joined `<ssid>` but the router gave no address |
-| `auth_timeout` | `<ssid>` did not answer |
-| `gateway_unreachable` | Joined `<ssid>` but `192.168.1.1` did not answer |
-| `address_in_use` | `192.168.1.42` is already taken on `<ssid>` |
+| `bad_password` | `Wrong password for "<ssid>".` |
+| `not_found`    | `"<ssid>" is not in range.` |
+| `no_ip`        | `Joined "<ssid>", but the router gave no address.` |
+| `auth_timeout` | `"<ssid>" did not answer.` |
+| `gateway_unreachable` | `Joined "<ssid>", but its gateway did not answer.` |
+| `address_in_use` | `The requested address is already in use on "<ssid>".` |
 
 The last two only arise with a static address and are what section 9.6 is for. With DHCP a router that refuses to lease is `no_ip`, and there is no gateway to be wrong about.
 
@@ -1039,7 +1042,7 @@ So the device proves the configuration before it keeps it, the way network equip
 
 - A **freshly submitted** static configuration is applied as pending, not committed.
 - After association the gateway is resolved over **ARP, not ICMP**. Gateways that drop pings are common enough that pinging would revert configurations which work. ARP also answers the second question for free: an address already in use replies from the wrong MAC, which is duplicate address detection (RFC 5227) with no extra machinery.
-- No confirmation within roughly fifteen seconds reverts to DHCP, keeps the static configuration stored and marked failed, and prints the reason. The panel comes back on the network at an address on the screen, reachable from the browser that is already open.
+- No confirmation within roughly fifteen seconds reverts to DHCP and keeps the static configuration stored and marked failed. The panel comes back on the network at an address on the screen, reachable from the browser that is already open. The screen does not give the reason; `/info.network.last_error`, the log and the setup page the next time the access point is up do ([setup, technical](features/setup-technical.md#on-the-panel)).
 - If DHCP does not answer either — the DHCP-less segment this feature exists for — that is the existing `no_ip` path and section 9.4 raises the access point. No new terminal state, and no new name in the station state machine.
 
 The trial covers only a configuration that has just been submitted. Once confirmed, a static address is sticky: a router that is down at some later boot is an ordinary retry. Discarding a working address because of a five-minute outage would be a worse bug than the one this section prevents.
@@ -1048,7 +1051,7 @@ The contract is M1 and the implementation is M7, alongside the recovery paths of
 
 One deviation from RFC 5227, forced by what lwIP exposes and recorded here because it is a real difference. The RFC probes with a sender address of `0.0.0.0` *before* claiming the address; `etharp_request()` always sends the interface's own address as the sender, and `etharp_input()` caches nothing at all while the interface has none, so an answer to such a probe cannot be seen from the application. What the firmware does instead is section 2.4's ongoing detection: claim the address, announce it, and watch for somebody answering for it. The panel therefore holds a possibly-duplicate address for the second or so the check takes — the same exposure a host defending its address already has, and bounded by a revert that is written anyway.
 
-Its other limit is worth stating rather than discovering: an access point doing proxy ARP answers for addresses it does not own, and a free address on such a network reads as `address_in_use`. The panel is still reachable when that happens — it reverts to DHCP and says why — so the failure mode is a refusal to use a static address, not a panel that has gone quiet.
+Its other limit is worth stating rather than discovering: an access point doing proxy ARP answers for addresses it does not own, and a free address on such a network reads as `address_in_use`. The panel is still reachable when that happens — it reverts to DHCP and reports why in `/info` — so the failure mode is a refusal to use a static address, not a panel that has gone quiet.
 
 ## 10. Editor
 
@@ -1067,7 +1070,7 @@ JSON import and export are required. They protect configurations across reflashe
 
 The bundle is one document — the JavaScript and the CSS inlined into a single `index.html` — and it reaches LittleFS from the firmware image rather than from a flashing tool. Nothing else writes that partition: this section's files have no endpoint in section 4.1, and both OTA mechanisms (11.1, 11.4) write an application slot. A bundle that only ever lived on LittleFS would therefore arrive by serial flash — the cable M1 exists to put away — and would then age against the API it talks to, which is exactly what ADR-2 refuses for the component library. So the compressed bundle is linked into the image and written to `/slate/www/index.html.gz` on the first boot that finds a different one stored there, stamped with its own SHA-256 so a later boot writes nothing.
 
-What is served is the file. That keeps this section's meaning: a future asset manager (section 15) or file endpoint can replace the editor without a reflash, and the firmware leaves a replacement alone until the image's own bundle changes. A panel whose filesystem is empty or unwritable serves the copy in the image instead and says so in the boot log — section 9.2's reasoning for the setup page, applied here. The cost is the bundle counted twice, once per application slot and once on LittleFS, which is affordable against 6 MB slots and the 400 KB budget above.
+What is served is the file. That keeps this section's meaning: a future asset manager (section 15) or file endpoint can replace the editor without a reflash, and the firmware leaves a replacement alone until the image's own bundle changes, provided the replacement has the same size as that bundle. The boot check compares the size as well as the stamp, because a write cut short by a power loss leaves a short file behind a valid stamp, so a replacement of any other size is overwritten on the next boot. A panel whose filesystem is empty or unwritable serves the copy in the image instead and says so in the boot log — section 9.2's reasoning for the setup page, applied here. The cost is the bundle counted twice, once per application slot and once on LittleFS, which is affordable against 6 MB slots and the 400 KB budget above.
 
 The editor answers `GET /` on every interface except the setup access point, where section 9.2's page answers it. Neither carries a device token, for the reason section 4.3 gives for the setup page: a browser cannot put an `Authorization` header on a navigation, and neither document contains anything the API would not hand to an unauthenticated `/info`. Every request the editor makes afterwards authenticates normally.
 
@@ -1091,7 +1094,7 @@ The answer comes before the reboot, because after it there is nobody left to ans
 {"partition": "ota_1", "bytes": 927040, "version": "1.0.0-3-gd81fdc4"}
 ```
 
-The 200 is what says the image was accepted and is about to boot; the body carries only what the status cannot, and degrades to `{}` if it cannot be built. There is deliberately no `status` field duplicating the code, and no announced reboot delay — the delay is a constant of the firmware, not a schedule the device can promise. `version` is read out of the image that has just been written, not the one that is running — "did the file I meant to send arrive" is the question a development flash asks, and the panel is the only party that can answer it. `partition` is the slot it went into, which is the only handle a client has on which of the two it is looking at. Failures are §4's `{"error": "..."}` with `empty_body`, `too_large`, `not_an_image`, `pending_verify` (§11.2), `no_ota_partition`, `out_of_memory`, `truncated` or `invalid_image`. No failure changes what the device boots. What a failure can cost is the *other* slot, and the line is `esp_ota_begin`: the first five are refused before it, so a wrong file costs nothing but the upload — the image header is read first, and `Content-Length` is what `esp_ota_begin` erases against rather than the whole slot. `truncated` mid-upload and `invalid_image` come after it, with the target slot already erased. §11.2 depends on that distinction: an interrupted flash leaves no spare image behind it.
+The 200 is what says the image was accepted and is about to boot; the body carries only what the status cannot, and degrades to `{}` if it cannot be built. There is deliberately no `status` field duplicating the code, and no announced reboot delay — the delay is a constant of the firmware, not a schedule the device can promise. `version` is read out of the image that has just been written, not the one that is running — "did the file I meant to send arrive" is the question a development flash asks, and the panel is the only party that can answer it. `partition` is the slot it went into, which is the only handle a client has on which of the two it is looking at. Failures are §4's `{"error": "..."}` with `empty_body`, `too_large`, `not_an_image`, `pending_verify` (§11.2), `no_ota_partition`, `out_of_memory`, `truncated`, `invalid_image` or `ota_failed`, the last being any other `esp_ota_*` failure. No failure changes what the device boots. What a failure can cost is the *other* slot, and the line is the erase inside `esp_ota_begin`. `no_ota_partition`, `empty_body`, `too_large`, `out_of_memory` and `not_an_image` are refused before the call, and `pending_verify` by the call itself before it erases anything, so a wrong file costs nothing but the upload — the image header is read first, and `Content-Length` is what `esp_ota_begin` erases against rather than the whole slot. `truncated` falls on either side: before the call when the body ends inside the image header, after it when the body ends later. `invalid_image` and `ota_failed` come after the erase has started, with the target slot erased or partly erased. §11.2 depends on that distinction: an interrupted flash leaves no spare image behind it.
 
 From this point the board can hang on a wall while development continues from a desk.
 
@@ -1114,7 +1117,7 @@ Health means "I can accept the next OTA", nothing more, and the check must conta
 OTA solves flashing but not diagnostics. Without these three, the first boot loop sends you back to USB anyway:
 
 - **Logs over WebSocket** — hook `esp_log_set_vprintf`, keep an 8 KB ring buffer, stream as `{"type": "log"}` on `/api/v1/ws`. Recent lines remain available after reconnect.
-- **Core dump to flash** — `CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y` plus `GET /coredump` returning the dump for `espcoredump.py`. `tools/coredump/fetch.sh` is the host side, as `tools/ota/upload.sh` is for §11.1. The `.elf` it symbolicates against has to be the one that *crashed*, which §11.2 makes a real trap: a panicking image is rolled back, so the panel serving the dump is routinely not running the firmware that produced it. The device says which image it was — the boot report names the crashed task, the program counter and the ELF SHA-256 prefix of the image the dump came from, and whether that is the image now running.
+- **Core dump to flash** — `CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y` plus `GET /coredump` returning the dump for `esp-coredump`. `tools/coredump/fetch.sh` is the host side, as `tools/ota/upload.sh` is for §11.1. The `.elf` it symbolicates against has to be the one that *crashed*, which §11.2 makes a real trap: a panicking image is rolled back, so the panel serving the dump is routinely not running the firmware that produced it. The device says which image it was — the boot report names the crashed task, the program counter and the ELF SHA-256 prefix of the image the dump came from, and whether that is the image now running.
 - **Reset reason** — `esp_reset_reason()` and a reboot counter in `GET /status`, which immediately distinguishes a panic from a power cut.
 
 ### 11.4 Release OTA
@@ -1125,7 +1128,7 @@ Manifest at a stable URL:
 {
   "version": "1.2.0",
   "board": "waveshare-s3-touch-7",
-  "url": "https://.../slate-1.2.0.bin",
+  "url": "https://.../firmware/1.2.0/slate.bin",
   "sha256": "...",
   "min_schema": 1
 }

@@ -34,7 +34,7 @@ static const char *TAG = "setup.api";
  * firmware rather than served from LittleFS, because it has to work on a device
  * that has never had a filesystem — and a blank filesystem is exactly what a
  * first flash or a bad OTA leaves behind. The 24 KB budget is checked by the
- * build (portal/gzip.cmake), not by anybody remembering to look.
+ * build (firmware/cmake/gzip.cmake), not by anybody remembering to look.
  */
 extern const uint8_t _binary_portal_html_gz_start[];
 extern const uint8_t _binary_portal_html_gz_end[];

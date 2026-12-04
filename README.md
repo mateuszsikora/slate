@@ -181,9 +181,10 @@ factory-reset gesture; there is no irreplaceable recovery token to preserve.
 ## Building a dashboard
 
 The editor is served by the panel itself at `http://<address>/`: drag components
-onto the grid, bind each to a resource its provider offers, and publish. While
-you are dragging, the panel previews the change in RAM; the publish button is
-what writes flash. Export and import are a plain JSON file, which is how a
+onto the grid, bind each to a resource its provider offers, and publish. After
+you select **Preview**, the panel shows each change from RAM; until then the
+editor reads `Preview is paused. Enter preview mode to update the panel.` The
+publish button is what writes flash. Export and import are a plain JSON file, which is how a
 layout survives a reflash or moves to a second panel.
 
 The document behind the editor is the format described in
@@ -305,14 +306,14 @@ not wait to be asked: turn the volume knob on the front panel and the tile on
 the wall follows it. The panel holds the connection open and listens.
 
 ```json
-{"id": "t1", "type": "light", "pos": [0, 0], "size": [2, 2],
+{"id": "t1", "type": "light", "pos": [0, 0], "size": [2, 1],
  "binding": {"provider": "onkyo", "resource": "192.168.1.60/main"},
  "label": "Onkyo", "icon": "volume-high"}
 ```
 
-`main` is the receiver — power, and volume on the 2×2 tile's slider. `input`
-shows the selected source, `input:<code>` is a scene that selects one, and
-`mute` toggles. The codes are the receiver's own: `2b` NET, `24` FM, `23` CD,
+`main` is the receiver — volume on a 2×1 tile's slider, and power on a second,
+1×1 `light` tile bound to the same `main`. `input` shows the selected source,
+`input:<code>` is a scene that selects one, and `mute` toggles. The codes are the receiver's own: `2b` NET, `24` FM, `23` CD,
 `2e` Bluetooth, `20` TV/Tape. Put five of them on a 4×1 scene bar and that is
 the input selector.
 
@@ -326,8 +327,10 @@ Full reference: [`docs/API.md`](docs/API.md#the-onkyo-provider).
 
 The provider for devices that live in the Tuya or Smart Life app and offer
 nothing useful on the LAN. The panel talks to the official Tuya cloud — signed
-HTTPS requests every five seconds — and the cloud talks to the devices, so
-nothing else has to be running. The cloud hop is the honest cost: it is the one
+HTTPS requests every five seconds while a dashboard binds at least one Tuya
+device, otherwise only to refresh the picker's device list and to test
+credentials — and the cloud talks to the devices, so nothing else has to be
+running. The cloud hop is the honest cost: it is the one
 provider whose traffic leaves the local network, and it works only while the
 Tuya cloud and the cloud project's quota do. The free IoT Core trial a hobby
 project runs on expires; when it does, the provider reports `error` and only
@@ -351,8 +354,9 @@ than an address:
 ```
 
 Lights answer toggle, on/off, brightness and color temperature; covers answer
-open, stop, close and position; temperature, humidity and power sensors are
-read-only. A temperature-and-humidity sensor is two resources, the bare device
+open, close and position, and advertise stop, but a panel tile never sees a
+Tuya cover moving, so its stop button cannot be tapped and a 1×1 cover tile does
+not react to a tap; temperature, humidity and power sensors are read-only. A temperature-and-humidity sensor is two resources, the bare device
 id and `<id>/humidity`. Devices in other categories do not appear in the
 picker at all.
 
@@ -412,7 +416,10 @@ The host can be an address, `slate-<mac6>.local`, or a full URL, and the image
 defaults to `firmware/build/slate.bin` — pass a downloaded `slate-<version>.bin`
 instead to install a release. The script waits for the panel to come back and
 compares the version it reports against the version that was uploaded, so a
-successful exit means the image booted rather than merely uploaded. A freshly
+successful exit means the image booted rather than merely uploaded. When the new
+image reports the same version string as the one it replaced, or the panel's
+answer carried no version, the script still exits 0 but that proves only that
+the panel came back, and it prints a `note:` saying so. A freshly
 installed image that panics or never answers is rolled back to the previous one
 by the bootloader.
 

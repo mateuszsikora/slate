@@ -71,9 +71,13 @@ firmware.
 ## Errors
 
 Failures are `{"error": "<stable code>"}` with a matching status. Codes are the
-contract; the panel returns no presentation text. The ones that can arrive from
-any endpoint that takes a body are `empty_body`, `invalid_json`, `too_large`
-(413) and `out_of_memory` (500).
+contract; the panel returns no presentation text. The ones an endpoint that
+takes a body uses for the body itself are `empty_body`, `truncated` (the body
+stopped before its stated length), `invalid_json`, `too_large` (413) and
+`out_of_memory` (500). Not every endpoint tells them all apart:
+`POST /integration-keys` answers an empty or cut-short body with
+`invalid_json`, and `PUT /config`, `POST /config/validate` and `POST /mode`
+answer a cut-short one with `invalid_json`.
 
 ## Endpoints
 
@@ -133,8 +137,9 @@ calling `/session`.
 
 `network.mode` is `sta` or `ap`. `ssid` is the network the panel is on or
 offering, `sta_ssid` the one it is configured for — which exists even while the
-setup access point is up. `last_error` is why the station is not connected, in
-the same vocabulary the screen prints: `bad_password`, `not_found`, `no_ip`,
+setup access point is up. `last_error` is why the station is not connected, or
+why a static address failed its trial even though DHCP then connected, in the
+same vocabulary the screen prints: `bad_password`, `not_found`, `no_ip`,
 `auth_timeout`, `gateway_unreachable`, `address_in_use`.
 
 `ipv4.mode` is where the current address came from and is reported rather than
@@ -170,23 +175,26 @@ WebSocket:
 ```json
 {"providers": [
   {"id": "direct", "status": "degraded", "resource_count": 2},
-  {"id": "ha", "status": "error", "reason": "auth", "resource_count": 0},
+  {"id": "ha", "status": "error", "resource_count": 0},
   {"id": "shelly", "status": "online", "resource_count": 8},
+  {"id": "tuya", "status": "error", "reason": "quota", "resource_count": 0},
   {"id": "onkyo", "status": "online", "resource_count": 4}
 ]}
 ```
 
 Provider entries may include `reason` while a provider is in an actionable
-error state. Tuya uses the stable values `auth` for rejected credentials and
-`quota` for a missing or expired cloud plan. The field is omitted on recovery
-and for providers that have no more specific diagnosis.
+error state. Only `tuya` sets one, with the stable values `auth` for rejected
+credentials and `quota` for a missing or expired cloud plan. The field is
+omitted on recovery and for providers that have no more specific diagnosis.
 
 The list is every provider this firmware registered, in registration order,
 rather than a fixed set — an adapter a later firmware adds appears here without
-a change to this contract. `direct` and `ha` are always present, `ha` as
-`unconfigured` until it has credentials.
+a change to this contract. This firmware registers all five below at boot, in
+the order `direct`, `ha`, `shelly`, `tuya`, `onkyo`, so each is present before
+it has credentials or bindings; `ha` reports `unconfigured` until it has
+credentials.
 
-The four ids version 1 carries:
+The five ids version 1 carries:
 
 | `id` | What it is |
 |------|------------|
@@ -220,11 +228,15 @@ are now though some have been, and `error` when every one has been tried and
 none has ever answered — the same operator mistake, reported by the same word,
 whichever provider it lands on.
 
-`tuya` says the same states about the cloud rather than the relays:
-`unconfigured` until credentials exist, `connecting` during the first contact,
-`online` while sweeps succeed, `offline` on network failure, and `error` when
-the cloud rejects the credentials or the cloud project's quota has expired —
-which is what an expired IoT Core trial looks like. `offline` and `error`
+`tuya` says the same states about the cloud and the devices behind it:
+`unconfigured` until credentials exist, `connecting` until the first sweep of
+bound devices, `online` while every bound device answers, `degraded` when only
+some do or the last catalog refresh failed, `offline` on network failure or
+when no bound device answers now though some have, and `error` when the cloud
+rejects the credentials, the cloud project's quota has expired — which is what
+an expired IoT Core trial looks like — the cloud refuses a call for another
+reason, or no bound device has ever answered. The exact order is in
+[tuya-technical.md](features/tuya-technical.md#status). `offline` and `error`
 stale only this provider's tiles.
 
 > `DESIGN.md` §4.1 also specifies a standalone `GET /providers` carrying the
@@ -275,7 +287,7 @@ A snapshot always replaces the previous one in full.
 | `kind` | `state` | Actions when advertised |
 |--------|---------|-------------------------|
 | `light` | `power` is `on`/`off`; optional `brightness`, `color_temperature` | `toggle`, `set_power`, `set_brightness`, `set_color_temperature` |
-| `cover` | position and movement | `toggle`, `open`, `stop`, `close` |
+| `cover` | position and movement | `toggle`, `open`, `stop`, `close`, `set_position` |
 | `sensor` | `value`, optional `unit`, `measurement` and `category` | none |
 | `scene` | stateless | `activate` |
 
@@ -307,8 +319,8 @@ must not dim tiles fed by a script.
   "providers": [{"id": "direct", "status": "degraded", "resource_count": 0},
                 {"id": "ha", "status": "unconfigured", "resource_count": 0},
                 {"id": "shelly", "status": "unconfigured", "resource_count": 0},
-                {"id": "onkyo", "status": "unconfigured", "resource_count": 0},
-                {"id": "tuya", "status": "unconfigured", "resource_count": 0}],
+                {"id": "tuya", "status": "unconfigured", "resource_count": 0},
+                {"id": "onkyo", "status": "unconfigured", "resource_count": 0}],
   "rssi": -54, "uptime_s": 120, "heap_free": 294631,
   "lvgl_heap_free": null, "lvgl_heap_total": null, "lvgl_frag_pct": null,
   "reset_reason": "power_on", "reboot_count": 3,
@@ -329,27 +341,46 @@ from a panel that was simply never configured.
 
 `204` only after the credentials have been tested against the instance and
 persisted atomically; existing working credentials survive every failed request.
-Refusals are `400` (`url_required`, `token_required`, `url_too_long`,
-`token_too_long`, `bad_url`), `422 ha_auth_invalid`, `502 ha_unreachable`,
-`503 ha_busy` and `500` (`store_failed`, `reload_failed`). Any HTTP redirect on
+Refusals are `400` (`empty_body`, `truncated`, `invalid_json`, `url_required`,
+`token_required`, `url_too_long`, `token_too_long`, `bad_url`),
+`413 too_large`, `422 ha_auth_invalid`, `502 ha_unreachable`, `503 ha_busy`
+and `500` (`store_failed`, `reload_failed`). Any HTTP redirect on
 the WebSocket URL is refused before the token is sent — the URL you configured
 is the credential boundary, not the first hop toward one.
 
 `GET /ha/discover` returns what the local network advertises as
 `{"instances": [{"name": …, "uuid": …, "url": …}]}`. An empty result is normal:
 multicast DNS does not always cross a VLAN, and manual entry remains available.
+`503 discovery_unavailable` means the panel could not run the mDNS query at
+all.
 
 `GET /ha` returns `{"configured":true,"url":"http://…"}` or an unconfigured
 response with a null URL. It never returns the long-lived token. `DELETE /ha`
-answers `204`, removes that token and clears HA runtime state.
+answers `204`, removes that token and clears HA runtime state. It erases the
+stored credentials first and then asks the provider to reload: `500
+store_failed` means the erase failed, and `503 ha_busy` means the reload could
+not be queued. After `ha_busy` the credentials are already erased, but the
+connection that was open keeps running until the provider next reloads.
 
 The editor fetches the full configuration catalog in four stages: `entities`,
 `devices`, `areas`, then `states`. `POST /ha/catalog` with `{"stage":"entities"}`
 returns a request id. `GET /ha/catalog?request=<id>` returns
 `{"status":"pending"}` until it can return the corresponding HA WebSocket
-result. Only one small response is resident on the ESP32 at a time; the browser
+result. Only one request is in flight at a time, and one that has had no
+answer for 30 seconds expires: its next read fails with `catalog_timeout`.
+Only one small response is resident on the ESP32 at a time; the browser
 joins the stages and caches the normalized catalog. Normal panel operation does
 not use this route and subscribes only to configured entity ids.
+
+`POST /ha/catalog` refusals are `400 catalog_stage_invalid` plus the body
+errors (`empty_body`, `truncated`, `413 too_large`), `409 provider_unavailable`
+(the panel is not authenticated to Home Assistant), `409 catalog_busy` (another
+request is in flight and younger than 30 seconds) and `503 ha_busy`.
+`GET /ha/catalog` refusals are `400 catalog_request_required`,
+`404 catalog_request_not_found` (not the current request: already read, reset
+or never issued) and `502` (`catalog_timeout`, `ha_unavailable`). The causes
+are in
+[home-assistant-technical.md](features/home-assistant-technical.md#through-the-api).
 
 ### Tuya
 
@@ -397,7 +428,9 @@ rest. Only a `500` that erased nothing leaves a working provider working.
 `{"name":"Node-RED"}` creates one and returns `201` with `id`, `name` and
 `token`. That plaintext is shown once; NVS stores only its SHA-256 digest. Up to
 four keys may exist. `DELETE /integration-keys?id=<id>` revokes one, answers
-`204`, and immediately closes an active WebSocket authenticated with it.
+`204`, and immediately closes every WebSocket authenticated with any External
+API key, not only the revoked one; a client whose key is still valid has to
+reconnect and authenticate again.
 
 ### `POST /wifi`
 
@@ -425,12 +458,15 @@ a request to stop using a stored static address rather than merely a request not
 to set one.
 
 A static address is on trial when it is submitted: the gateway is proved over
-ARP, and no confirmation within about fifteen seconds reverts to DHCP, keeps the
-configuration stored and marked failed, and prints the reason. Once confirmed it
-is sticky.
+ARP, and no confirmation within about fifteen seconds reverts to DHCP and keeps
+the configuration stored and marked failed. When DHCP then gives the panel an
+address, the screen shows no reason; the reason is in `/info.network`, the log,
+and the setup page the next time it opens. Once confirmed the address is
+sticky.
 
 Refusals are `400` unless noted: `ssid_required`, `ssid_too_long`,
-`password_too_long`, `truncated`, `bad_ipv4`, `bad_ipv4_mode`, `bad_address`,
+`password_too_long`, `setup_password_too_short`, `setup_password_too_long`,
+`admin_pin_invalid`, `truncated`, `bad_ipv4`, `bad_ipv4_mode`, `bad_address`,
 `bad_gateway`, `bad_dns`, `store_failed` (500).
 
 `GET /wifi/scan` serves a cache and says how old it is, because scanning makes
@@ -446,8 +482,11 @@ ever been taken, which is not the same as a room with no networks in it.
 
 `POST /mode` takes `{"mode": "normal"|"edit"}`; edit mode falls back to normal
 after 60 s without a client. `POST /identify` and `POST /factory_reset` take no
-body and refuse one with `unexpected_body`. All three answer `204`. A factory
-reset erases NVS and LittleFS, rotates authentication state, answers, and reboots.
+body and refuse one with `unexpected_body`. All three answer `204` on success.
+`POST /mode` also refuses `400 invalid_mode` and `503 mode_unavailable`,
+`POST /identify` refuses `503 display_unavailable`, and `POST /factory_reset`
+refuses `409 reset_in_progress` and `500 reset_failed`. A factory reset erases
+NVS and LittleFS, rotates authentication state, answers, and reboots.
 
 ### `POST /ota/upload`
 
@@ -467,7 +506,8 @@ asks. The new image gets one boot to answer `GET /info`; if it does not, the
 bootloader returns to the previous slot on its own.
 
 Refusals: `not_an_image`, `invalid_image`, `truncated`, `pending_verify`,
-`no_ota_partition`, `empty_body`, `too_large`, `out_of_memory`. None of them
+`no_ota_partition`, `empty_body`, `too_large`, `out_of_memory`, and
+`500 ota_failed` for any other error from the ESP-IDF OTA calls. None of them
 changes what the panel boots.
 
 `tools/ota/upload.sh` is this endpoint with the checks worth having around it.
@@ -500,8 +540,10 @@ that could not reach the server did not make the release stop existing.
 
 Two fields say whether the panel looks on its own, and they are not the same
 question. `manifest_url` is `null` on a build with no channel, which is what
-`-DSLATE_UPDATE_MANIFEST_URL='""'` produces; that panel has nowhere to look and
-no setting can give it one. `scheduled` is `false` on a panel that has a channel
+`-DSLATE_UPDATE_MANIFEST_URL='""'` produces, and equally what a URL that does
+not start with `https://` produces. It is also `null` on a panel that could not
+create its update task at boot. That panel has nowhere to look and no
+setting can give it one. `scheduled` is `false` on a panel that has a channel
 and was told to stop using it, through `POST /update/settings` below — the daily
 request is gone, everything else about the channel is still there. A build with
 no channel reports `scheduled` as `false` too, because it is the answer to "does
@@ -691,10 +733,16 @@ list.
 
 A second attachment gets `{"type":"error","error":"provider_busy"}`, because two
 processes must not both operate the same light; re-attaching from the client
-that already holds it is not a second process and is not an error. There is no
-acknowledgement frame — attaching moves the provider from `degraded` to
-`online`, and the `status` frame that follows carries exactly the fact the
-client was asking about.
+that already holds it is not a second process and is not an error. A frame
+without a string `provider` gets `{"type":"error","error":"provider_required"}`,
+and one naming a provider that takes no action consumer gets
+`{"type":"error","error":"provider_not_found"}`. A client
+authenticated with an External API key may attach only to `direct`; naming
+any other provider gets `{"type":"error","error":"scope_forbidden"}`. There is
+no acknowledgement frame — attaching moves the provider from `degraded` to
+`online`. A device-session client sees that in the `status` frame that follows;
+an External API key client receives no `status` frames, so for it success is
+the absence of an error frame.
 
 From then on a tap arrives as an `action` frame and is answered with
 `action_result`. **Answering is not confirming.** `success: true` acknowledges
@@ -757,7 +805,8 @@ Reading it back is `GET /resources?provider=shelly`:
    "capabilities": {"toggle": true, "set_power": true}},
   {"provider": "shelly", "resource": "192.168.1.51/power:0", "kind": "sensor",
    "available": true,
-   "state": {"value": 3.2, "unit": "W", "measurement": "power"}}
+   "state": {"value": 3.2, "unit": "W", "measurement": "power",
+             "category": "power"}}
 ]}
 ```
 
@@ -786,8 +835,9 @@ Configured the same way as `shelly`: the binding carries the address.
 ```
 
 Size it **2×1**. The 2×2 variant draws the same slider but captions it
-`BRIGHTNESS` and adds a colour-temperature row — correct for a light, wrong for
-a receiver.
+`BRIGHTNESS` — correct for a light, wrong for a receiver. Its
+colour-temperature row stays hidden, because `main` does not offer
+`set_color_temperature`.
 
 | `role` | `kind` | Is |
 |--------|--------|----|
@@ -889,10 +939,11 @@ Devices in other categories appear nowhere: not in the catalog, not bound.
 Catalog entries carry a placeholder state; the honest values arrive with the
 first published snapshot once a tile binds.
 
-Bound devices are polled every five seconds. A network failure marks the
-provider `offline` and its tiles stale; rejected credentials or an expired
-cloud quota mark it `error` — the states are the same vocabulary
-[`/status`](#providers-and-get-resources) reports for every provider.
+Bound devices are polled every five seconds. Which of them answer decides
+`online`, `degraded`, `offline` or `error`, and a refusal from the cloud can set
+`error`, as [Providers and `GET /resources`](#providers-and-get-resources)
+lists. `offline` and `error` stale the provider's tiles; the states are the
+same vocabulary `/status` reports for every provider.
 
 ## What is deliberately absent
 
