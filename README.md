@@ -123,9 +123,9 @@ and the `.elf` and `.map` that a crash report from that image is read against.
 
 ### From source
 
-Building takes ESP-IDF and two asset generators, and is described in
-[Building from source](#building-from-source) at the end of this file. It is the
-path for running a change of your own; installing a release needs none of it.
+Building takes ESP-IDF and two asset generators, and is described in the
+[development guide](docs/guides/development.md). It is the path for running a
+change of your own; installing a release needs none of it.
 
 ### By asking a coding agent
 
@@ -477,72 +477,11 @@ like, and the private channel one goes to instead of a public issue.
 
 ## Building from source
 
-You need:
-
-- **ESP-IDF v5.5.5.** This is the version CI pins
-  (`.github/workflows/ci.yml`) and the version every flash-size number in the
-  design document was measured on. Install it with Espressif's
-  [getting-started guide](https://docs.espressif.com/projects/esp-idf/en/v5.5.5/esp32s3/get-started/),
-  then `. $HOME/esp/esp-idf/export.sh` in the shell you build from.
-- **Node.js 24**, for the two asset generators below. Python 3 is used by the
-  font generator as well, and ESP-IDF installs one anyway. Neither is needed on
-  the device or after the build.
-
-Two kinds of build input are generated rather than committed: the LVGL fonts
-(~1.1 MB of C per revision) and the editor bundle (a few hundred KB of minified
-JavaScript). Nobody can review either in a diff, so neither is in git — which
-means **a clean checkout cannot build the firmware until both have been
-generated**. The firmware build fails without them, and the failure does not
-explain itself. Run all three commands in this order:
-
-```bash
-tools/fonts/generate.sh          # → firmware/components/slate_theme/assets/
-tools/editor/build.sh            # → editor/dist/index.html
-cd firmware && idf.py build      # → firmware/build/slate.bin
-```
-
-The first two need network access on their first run: `generate.sh` downloads
-pinned releases of Inter and Material Design Icons and verifies their SHA-256,
-and `build.sh` runs `npm ci`. Both are quick and both are idempotent — re-run
-them after changing `tools/fonts/icons.txt` or anything under `editor/src`.
-
-`idf.py build` ends by printing the image size against the 6 MB application
-slot. Note that `firmware/sdkconfig` is generated and gitignored:
-`firmware/sdkconfig.defaults` is the file under version control, and ESP-IDF
-reads it only when no `sdkconfig` exists yet. If a configuration change seems to
-have no effect, delete `firmware/sdkconfig` and build again.
-
-### The first flash, over a cable
-
-A blank device has no network, so there is no other way in:
-
-```bash
-cd firmware
-idf.py -p /dev/cu.usbmodem<...> flash monitor   # macOS
-idf.py -p /dev/ttyACM0 flash monitor            # Linux
-```
-
-`monitor` is optional but worth having the first time: the boot log prints the
-device name, the address once WiFi is up, and whether the configuration
-partition survived. Leave it with `Ctrl-]`. Everything after this is
-[an update over WiFi](#updating).
-
-### The flashing page
-
-`flasher/` is the browser installer, and `tools/flasher/build.sh` assembles it
-against a build directory:
-
-```bash
-tools/flasher/build.sh 1.0.0 firmware/build
-python3 -m http.server --directory flasher/dist
-```
-
-The offsets in the manifest it writes come out of the build's own
-`flash_project_args` and are checked back against `firmware/partitions.csv`, so
-the page cannot drift away from the table. Serving it from `localhost` is enough
-for a browser to allow Web Serial; anywhere else it needs HTTPS.
-`.github/workflows/release.yml` is the same two commands on a tag, plus the
-GitHub Release and the Pages deployment.
+Building takes ESP-IDF v5.5.5, Node.js 24 and Python 3, and two generated inputs
+that a clean checkout does not have. The steps, the build variants, the first
+flash over a cable and the flashing page are in the
+[development guide](docs/guides/development.md); how to test what you built is
+in the [testing guide](docs/guides/testing.md).
 
 ## Enclosures
 

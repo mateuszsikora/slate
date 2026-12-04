@@ -53,35 +53,12 @@ so in the issue rather than silently following the issue.
 
 ## Build it before you change it
 
-The full instructions are in [README §Building from
-source](README.md#building-from-source). The part that catches everybody is
-that **a clean checkout cannot build the firmware**: the LVGL fonts and the
-editor bundle are generated rather than committed — nobody can review a
-megabyte of generated C or a minified bundle in a diff — and the firmware build
-fails without them in a way that does not explain itself. In order:
-
-```bash
-tools/fonts/generate.sh          # → firmware/components/slate_theme/assets/
-tools/editor/build.sh            # → editor/dist/index.html
-cd firmware && idf.py build      # → firmware/build/slate.bin
-```
-
-You need **ESP-IDF v5.5.5** — the version CI pins and every flash-size number
-in the design document was measured on — and **Node.js 24**. Also **Python 3**,
-which ESP-IDF installs for you but the scripts in `tools/` use on their own
-account, the font generator on the first line above among them. If a
-configuration change has no effect, delete `firmware/sdkconfig` and build again:
-it is generated and gitignored, `firmware/sdkconfig.defaults` is the file under
-version control, and ESP-IDF reads the defaults only when no `sdkconfig` exists.
-
-Working on the editor needs no ESP-IDF. It does need a panel to talk to, because
-ADR-5 leaves nothing else to develop against: `SLATE_DEVICE=192.168.1.42 npm run
-dev` in `editor/` serves the editor from your machine and proxies `/api` to that
-address. What CI runs is `tools/editor/build.sh` and then `npm test` in
-`editor/`, and neither needs a panel — `npm run check` is only the type-checking
-half of the build, so a change that type-checks but breaks the bundle or pushes
-it past the 400 KB gzipped budget the design document sets for it (§10) passes
-locally and fails there.
+The [development guide](docs/guides/development.md) has the toolchains, the
+build and its variants, and working on the editor against a panel. The part
+that catches everybody is that **a clean checkout cannot build the firmware**:
+the fonts and the editor bundle are generated rather than committed, and the
+firmware build fails without them in a way that does not explain itself. The
+guide's "Generated inputs" is the order to run things in.
 
 ## Verifying, and what to do when you cannot
 
@@ -96,8 +73,9 @@ So the bar depends on what you touched:
 - **Documentation and the host-side tools in `tools/`** — no panel involved. Run
   it, say what you ran.
 - **The editor** — verified in a browser. `tools/editor/build.sh` and `npm test`
-  run anywhere, and for a change that is only shape or logic they are the whole
-  story; anything that renders device data wants the dev proxy pointed at a
+  run anywhere (every suite and what it needs is in the
+  [testing guide](docs/guides/testing.md)), and for a change that is only shape
+  or logic they are the whole story; anything that renders device data wants the dev proxy pointed at a
   panel, which puts that half under the paragraph below.
 - **Firmware** — verified by flashing a panel and watching it. The first flash
   is over a cable; after that, `SLATE_TOKEN=<credential> tools/ota/upload.sh
