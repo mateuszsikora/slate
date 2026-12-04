@@ -37,7 +37,7 @@ Reasoning.
 Gate the check in CI, not in a hook
 -----------------------------------
 
-Status: postponed
+Status: postponed (#13)
 
 Reasoning.
 """
@@ -50,7 +50,7 @@ Status: superseded (#40), see [ADR-7](#adr-7-the-ui-is-still-data)
 
 ## ADR-7: The UI is still data
 
-Status: decided
+Status: decided (#40)
 """
 
 
@@ -94,7 +94,7 @@ class Index(unittest.TestCase):
         text = self.index()
         self.assertIn("[Gate the check in CI, not in a hook](docs.md#gate-the-check-in-ci-not-in-a-hook)",
                       text)
-        self.assertIn("| postponed |", text)
+        self.assertIn("| postponed (#13) |", text)
         self.assertNotIn("inside a fence", text)
         self.assertNotIn("front matter", text)
 
@@ -108,7 +108,7 @@ class Index(unittest.TestCase):
 
     def test_check_fails_on_a_stale_index(self) -> None:
         self.main()
-        self.write("docs.md", DOCS + "\n## A new decision\n\nStatus: decided\n")
+        self.write("docs.md", DOCS + "\n## A new decision\n\nStatus: decided (#50)\n")
         code, out = self.main("--check")
         self.assertEqual(code, 1)
         self.assertIn("is stale", out)
@@ -134,7 +134,24 @@ class Index(unittest.TestCase):
         self.write("docs.md", DOCS + "\n## Undecided thing\n\nJust prose.\n")
         code, out = self.main()
         self.assertEqual(code, 1)
-        self.assertIn('"Undecided thing" has no status line', out)
+        self.assertIn('"Undecided thing" has no valid status line', out)
+
+    def test_a_status_without_a_number_fails(self) -> None:
+        for line in ("Status: decided", "Status: decided (this pull request)",
+                     "Status: postponed (#N)"):
+            with self.subTest(line=line):
+                self.write("docs.md", DOCS + f"\n## Numberless\n\n{line}\n")
+                code, out = self.main()
+                self.assertEqual(code, 1)
+                self.assertIn('"Numberless" has no valid status line', out)
+
+    def test_a_bad_status_is_reported_and_still_indexed(self) -> None:
+        self.write("docs.md", DOCS + "\n## Numberless\n\nStatus: decided (this pull request)\n")
+        code, out = self.main()
+        self.assertEqual(code, 1)
+        self.assertIn("with 1 problem to fix", out)
+        self.assertIn("| decided (this pull request) |", self.index())
+        self.assertEqual(self.main("--check")[0], 1)
 
 
 class Helpers(unittest.TestCase):

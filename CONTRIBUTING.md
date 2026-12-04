@@ -9,12 +9,12 @@ panel to prove it may wait until there is one in front of the maintainer.
 
 Everything below assumes you have one fix or one small feature. If you are a
 coding agent working the milestone backlog, the document you want is
-[`docs/guides/agent-workflow.md`](docs/guides/agent-workflow.md) — issue claiming, the
-`in-progress` label, milestone order. It is an appendix to this file rather than
-a replacement for it. On verification the two agree, including about hardware
-you cannot reach; they diverge on one rule, which is that §7 there requires
-signed commits — see the paragraph on that below, which is what governs a
-contributed pull request.
+[`docs/guides/agent-workflow.md`](docs/guides/agent-workflow.md) — issue
+claiming, the `in-progress` label, milestone order. It is an appendix to this
+file rather than a replacement for it. On verification the two agree, including
+about hardware you cannot reach; they diverge on one rule, which is that §7
+there requires signed commits — see the paragraph on that below, which is what
+governs a contributed pull request.
 
 ## Before you write code
 
@@ -34,7 +34,8 @@ documented trades that look like findings and are not.
 new endpoint or anything that changes the shape of the configuration document is
 worth an issue first, because those are governed by
 [`docs/DESIGN.md`](docs/DESIGN.md) and the [decisions](docs/decisions/README.md),
-and the answer may be that it was already decided against. That is a cheaper conversation before the code than after.
+and the answer may be that it was already decided against. That is a cheaper
+conversation before the code than after.
 
 Two things constrain what can land, and neither is a matter of taste:
 
@@ -42,8 +43,9 @@ Two things constrain what can land, and neither is a matter of taste:
   [`docs/decisions/architecture.md`](docs/decisions/architecture.md)** — no
   layout is hardcoded, components are semantic rather than primitive, the
   browser talks only to the device, the device API is a public contract, there
-  is no second renderer, assets are compiled in. A change that contradicts one of these is not a bad
-  patch, but it is a design conversation, and it happens in an issue.
+  is no second renderer, assets are compiled in. A change that contradicts one
+  of these is not a bad patch, but it is a design conversation, and it happens
+  in an issue.
 - **One board.** The Waveshare ESP32-S3-Touch-LCD-7 with the
   ESP32-S3-WROOM-1-N16R8 module. Support for a second display is not a small
   patch here and there is nothing to verify it on.

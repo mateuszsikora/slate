@@ -30,7 +30,7 @@ Status: decided (this pull request)
 
 Status: decided (this pull request)
 
-A rule matches a whole directory and carves out the parts another rule owns: F14 owns `editor/` except the Home Assistant, update and generated files that F4, F12 and F11 own. A new file in the directory is then owned from its first line. Files are named one by one only where a directory really has several owners, such as `tools/`.
+A rule matches a whole directory and carves out the parts another rule owns: F14 owns `editor/` except the Home Assistant, update and generated files that F4, F12 and F11 own. A new file in the directory is then owned from its first line. Files are named one by one only where a directory really has several owners, such as `.github/`.
 
 **Rejected:** listing the files each rule owns, because a new file would then match no rule until somebody remembered to add it, and nothing would notice.
 
@@ -68,19 +68,19 @@ The check looks at the whole branch against its base, so a branch is judged as t
 
 **Rejected:** a pre-commit hook, because it would block a code-only commit whose documentation comes in the next commit of the same pull request.
 
-## The check runs on pull requests only
+## The check runs on pull requests and on pushes to main
 
 Status: decided (this pull request)
 
-The job runs when a pull request is opened or updated, checks out the full history because a shallow clone has no merge base, and compares the branch with the pull request's base.
+On a pull request the job compares the branch with its base. On a push to `main` the branch is `main`, so no path has changed and only the integrity checks run. Those are what two pull requests can break together while each passes alone: both take the same invariant number, or one renames a heading the other links to. `main` does not require a branch to be up to date before it merges, so both land, and without the run on the push the breakage would surface in the next, unrelated pull request, failing for an author who did not cause it. The run on the push turns `ci` red on the merge that broke the tree.
 
-**Rejected:** running it on pushes to `main` as well, because `main` against itself has nothing to compare: by then the change was checked in its pull request.
+**Rejected:** pull requests only, for the reason above. **Rejected:** requiring branches to be up to date before merging, because every pull request would then need an update and a fresh CI run, firmware builds included, whenever anything else merged first.
 
 ## The check is required through the ci gate
 
 Status: decided (this pull request)
 
-The documentation job is one of the jobs the `ci` gate waits on, and `ci` is the only required check on `main`. A failed documentation job fails the gate. On a push to `main` the job is skipped, and the gate treats a skipped job as passing.
+The documentation job is one of the jobs the `ci` gate waits on, and `ci` is the only required check on `main`. A failed documentation job fails the gate.
 
 **Rejected:** making the job a required check of its own, because `main` requires the gate and nothing else, so that renaming a job never blocks every merge until the branch protection is edited ([development guide](../guides/development.md#ci)). Inside the gate the job is just as required.
 

@@ -120,6 +120,7 @@ The PR is **incomplete** when any of these hold:
 - `firmware/dependencies.lock` was rewritten and not committed;
 - a new dependency in the image has no `THIRD_PARTY_NOTICES.md` entry or no licence text;
 - a spike PR has no numbers in `docs/spikes/s<n>.md`.
+- a decision the PR adds to `docs/decisions/` has no number in its `Status:` line, because the number it needs is this PR's own. Open the PR as a draft, put its number in, run `python3 tools/docs/decisions_index.py`, commit, push, and tell the user it can be marked ready.
 
 **Not** a signal: a firmware change that nobody ran on a panel. The maintainer verifies it on hardware. The PR opens ready, and "How this was verified" says in plain words that it was not run on a panel and what was run instead.
 

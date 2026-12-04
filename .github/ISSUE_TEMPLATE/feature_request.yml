@@ -11,9 +11,10 @@ body:
         [`docs/DESIGN.md`](https://github.com/mateuszsikora/slate/blob/main/docs/DESIGN.md)
         is the source of truth for what Slate is, and
         [`docs/decisions/architecture.md`](https://github.com/mateuszsikora/slate/blob/main/docs/decisions/architecture.md)
-        records the decisions that are settled: no layout is hardcoded, components are semantic rather
-        than primitive, the browser talks only to the device, the device API is
-        a public contract, there is no second renderer, assets are compiled in.
+        records the decisions that are settled: no layout is hardcoded,
+        components are semantic rather than primitive, the browser talks only
+        to the device, the device API is a public contract, there is no second
+        renderer, assets are compiled in.
         A request that runs against one of those is worth making — say which one
         and why it should move.
 

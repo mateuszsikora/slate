@@ -16,7 +16,9 @@ anything, to find out cheaply whether the question was already settled.
 
 Exit codes: 0 when the index was written or is current; 1 when it is stale, a
 decision has no valid status line, a decision file is not listed in DOMAINS, or
-a listed domain has no file.
+a listed domain has no file. The index is written even then, with every
+decision it found, so that it does not go stale while a status line waits for
+its number.
 
 Standard library only, so it runs with the system interpreter and no project
 setup. tools/docs/check.py imports the heading and anchor helpers from here.
@@ -38,7 +40,9 @@ DOMAINS: dict[str, str] = {
 DECISIONS_DIR = "docs/decisions"
 INDEX_NAME = "README.md"
 
-STATUS_RE = re.compile(r"^Status:\s*(decided|postponed|superseded)\b\s*(.*)$")
+# The number is required: a decision whose pull request or issue cannot be
+# found from main has lost the discussion behind it.
+STATUS_RE = re.compile(r"^Status:\s*(decided|postponed|superseded)\s+(\(#\d+\).*)$")
 
 HEADER = (
     "# Decisions\n"
@@ -156,8 +160,9 @@ def headings(text: str) -> list[tuple[int, str, str]]:
 
 # --- Decisions ---------------------------------------------------------------
 
-def parse_decisions(path: Path) -> tuple[list[dict], list[str]]:
+def parse_decisions(path: Path, name: str | None = None) -> tuple[list[dict], list[str]]:
     """Read one domain file: its `##` decisions and any problems with them."""
+    name = name or path.as_posix()
     text = path.read_text(encoding="utf-8")
     lines = text.split("\n")
     decisions, problems = [], []
@@ -172,10 +177,14 @@ def parse_decisions(path: Path) -> tuple[list[dict], list[str]]:
         m = STATUS_RE.match(status_line)
         if not m:
             problems.append(
-                f"{path.as_posix()}: decision \"{title}\" has no status line; the first line "
-                "under its heading must be `Status: decided|postponed|superseded (#N)`")
-            continue
-        status = m.group(1) + (f" {m.group(2).strip()}" if m.group(2).strip() else "")
+                f"{name}: decision \"{title}\" has no valid status line; the first "
+                "line under its heading must be `Status: decided|postponed|superseded (#N)`, "
+                "with the number of the pull request or issue that decided it")
+            # Still listed, so the index stays complete while the status is fixed.
+            raw = status_line[len("Status:"):].strip() if status_line.startswith("Status:") else ""
+            status = raw or "no status"
+        else:
+            status = f"{m.group(1)} {m.group(2).strip()}"
         decisions.append({"title": title, "anchor": anchor, "status": status})
     return decisions, problems
 
@@ -196,7 +205,7 @@ def render(root: Path) -> tuple[str, list[str]]:
         if not path.is_file():
             problems.append(f"DOMAINS lists \"{stem}\" but {DECISIONS_DIR}/{stem}.md does not exist")
             continue
-        decisions, file_problems = parse_decisions(path)
+        decisions, file_problems = parse_decisions(path, f"{DECISIONS_DIR}/{stem}.md")
         problems.extend(file_problems)
         parts.append(f"\n## {title}\n\n")
         if not decisions:
@@ -237,13 +246,15 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
     text, problems = render(root)
     for p in problems:
         print(f"decisions-index: {p}")
-    if problems:
-        return 1
+    # Written either way: an index that lists a decision with a bad status line
+    # is closer to the truth than the previous index. The exit code still fails.
     index = root / DECISIONS_DIR / INDEX_NAME
     index.parent.mkdir(parents=True, exist_ok=True)
     index.write_text(text, encoding="utf-8")
-    print(f"decisions-index: wrote {DECISIONS_DIR}/{INDEX_NAME}")
-    return 0
+    print(f"decisions-index: wrote {DECISIONS_DIR}/{INDEX_NAME}"
+          + (f", with {len(problems)} problem{'s' if len(problems) != 1 else ''} to fix"
+             if problems else ""))
+    return 1 if problems else 0
 
 
 if __name__ == "__main__":

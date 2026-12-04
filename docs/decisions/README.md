@@ -34,7 +34,7 @@ Read this before deciding anything: the question may already be settled. Each ro
 | [Test files, lock files and pure version bumps need no documentation](docs.md#test-files-lock-files-and-pure-version-bumps-need-no-documentation) | [`docs.md`](docs.md) | decided (this pull request) |
 | [Firmware self-tests stay inline, and the check reads their conditionals](docs.md#firmware-self-tests-stay-inline-and-the-check-reads-their-conditionals) | [`docs.md`](docs.md) | decided (this pull request) |
 | [The check runs in CI, not as a git hook](docs.md#the-check-runs-in-ci-not-as-a-git-hook) | [`docs.md`](docs.md) | decided (this pull request) |
-| [The check runs on pull requests only](docs.md#the-check-runs-on-pull-requests-only) | [`docs.md`](docs.md) | decided (this pull request) |
+| [The check runs on pull requests and on pushes to main](docs.md#the-check-runs-on-pull-requests-and-on-pushes-to-main) | [`docs.md`](docs.md) | decided (this pull request) |
 | [The check is required through the ci gate](docs.md#the-check-is-required-through-the-ci-gate) | [`docs.md`](docs.md) | decided (this pull request) |
 | [SKIP_DOCS_CHECK works locally and never in CI](docs.md#skip_docs_check-works-locally-and-never-in-ci) | [`docs.md`](docs.md) | decided (this pull request) |
 | [The decisions index is generated](docs.md#the-decisions-index-is-generated) | [`docs.md`](docs.md) | decided (this pull request) |

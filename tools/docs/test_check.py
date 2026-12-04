@@ -590,7 +590,7 @@ class Integrity(unittest.TestCase):
         self.assertProblem("ADR-7: no such decision heading")
 
     def test_a_stale_decisions_index_fails(self) -> None:
-        self.repo.write("docs/decisions/docs.md", DECISIONS + "\n## Another\n\nStatus: postponed\n")
+        self.repo.write("docs/decisions/docs.md", DECISIONS + "\n## Another\n\nStatus: postponed (#2)\n")
         self.assertProblem("is stale")
 
     def test_an_unlisted_decision_file_fails(self) -> None:

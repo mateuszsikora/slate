@@ -49,7 +49,7 @@ A wire or file format has a specification at the top of `docs/`, and it carries 
 - **A number is never reused.** A rule that stops holding stays, struck through with the reason: `- **4.** ~~A thing is blue.~~ Not since #N, which made it green.` Old references keep their meaning.
 - A rule that no test enforces is not an invariant; write it in the feature's technical document instead.
 
-Two pull requests that each take the next free number pass alone. Whichever merges second fails once it is checked against a base that holds the first, and takes the next number.
+Two pull requests that each take the next free number pass alone, and `main` does not require a branch to be up to date before it merges, so both can land. The check's run on the push to `main` then fails on the duplicate and shows which merge brought it; the second pull request's author fixes it on `main` with the next free number. A pull request opened or updated after the first one merged fails on its own.
 
 ### Decisions
 
@@ -66,7 +66,7 @@ One or two paragraphs of reasoning.
 ```
 
 - The heading states what was decided, not the question.
-- The first line under it is `Status: decided|postponed|superseded (#PR-or-issue)`.
+- The first line under it is `Status: decided|postponed|superseded (#N)`, where `#N` is the pull request or issue that decided it; text may follow the number. The check fails without a number. A decision recorded in its own pull request gets that pull request's number, which exists only once it is open: open it as a draft, put the number in, regenerate the index and push.
 - A superseded decision links its replacement by heading anchor, never by line number.
 - A decision may name a path that no longer exists, in plain text: what was rejected or replaced often does not. A link from it must still resolve.
 
@@ -118,7 +118,7 @@ Run it before you finish. It exits 0 when every changed path has the documentati
 
 **`SKIP_DOCS_CHECK=1`** skips it on your machine, for work in progress. CI ignores it and says so.
 
-**It runs in CI, on pull requests only.** The job checks out the full history, because a shallow clone has no merge base. It is not a git hook: the check looks at the whole branch, and a hook would block a code-only commit whose documentation arrives in the next commit of the same pull request.
+**It runs in CI, on pull requests and on pushes to `main`.** The job checks out the full history, because a shallow clone has no merge base. On a push to `main` nothing has changed against `main` itself, so only the integrity checks have anything to say: they catch two pull requests that each passed alone and broke the tree together. It is not a git hook: the check looks at the whole branch, and a hook would block a code-only commit whose documentation arrives in the next commit of the same pull request.
 
 ### Changing the map
 
