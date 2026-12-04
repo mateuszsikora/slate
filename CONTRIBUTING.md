@@ -149,7 +149,8 @@ No attribution lines for tools or coding assistants: no `Co-Authored-By`
 trailer naming one, and no "Generated with …" footer in a pull request. The
 person who opens the pull request answers for it. A human co-author still gets
 a `Co-Authored-By` trailer. For Claude Code, `.claude/settings.json` turns its
-own attribution off.
+own attribution off. Codex has no setting for it in the repository; the
+`create-pr` skill checks for its trailer before pushing.
 
 **Every commit message ends up in `main`.** Pull requests are squash-merged. A
 pull request with one commit lands as that commit's message, and its title is
@@ -199,9 +200,9 @@ Nothing else goes on a pull request: `dependencies` and `javascript` are
 Dependabot's, `in-progress` and `decision` belong to issues, and
 `documentation` duplicates `docs`.
 
-Claude Code opens pull requests here with the `create-pr` skill in
+Claude Code and Codex open pull requests here with the `create-pr` skill in
 [`.claude/skills/create-pr/`](.claude/skills/create-pr/SKILL.md), which restates
-this section. Where the two disagree, this file wins, and a rule change goes
+this section. Codex finds it through the `.agents/skills/create-pr` symlink. Where the two disagree, this file wins, and a rule change goes
 into both.
 
 **Do not commit secrets.** Tokens live in NVS on the device and belong in no

@@ -118,7 +118,7 @@ Types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `spike`, with no scop
 
 ## 8. Open a pull request
 
-With Claude Code, open it with the `create-pr` skill ([`.claude/skills/create-pr/SKILL.md`](../.claude/skills/create-pr/SKILL.md)), which applies this section and the pull request rules in [`CONTRIBUTING.md`](../CONTRIBUTING.md#commits-and-pull-requests); where they disagree, `CONTRIBUTING.md` wins. By hand:
+With Claude Code or Codex, open it with the `create-pr` skill ([`.claude/skills/create-pr/SKILL.md`](../.claude/skills/create-pr/SKILL.md)), which applies this section and the pull request rules in [`CONTRIBUTING.md`](../CONTRIBUTING.md#commits-and-pull-requests); where they disagree, `CONTRIBUTING.md` wins. By hand:
 
 ```bash
 gh pr create --base main --title "<type>: <summary>" --body "..."
