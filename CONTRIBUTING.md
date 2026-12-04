@@ -33,16 +33,16 @@ documented trades that look like findings and are not.
 **A bug fix needs no permission.** Send it. A new component, a new provider, a
 new endpoint or anything that changes the shape of the configuration document is
 worth an issue first, because those are governed by
-[`docs/DESIGN.md`](docs/DESIGN.md) and the answer may be that the design already
-decided against it. That is a cheaper conversation before the code than after.
+[`docs/DESIGN.md`](docs/DESIGN.md) and the [decisions](docs/decisions/README.md),
+and the answer may be that it was already decided against. That is a cheaper conversation before the code than after.
 
 Two things constrain what can land, and neither is a matter of taste:
 
-- **The architecture decisions in [§1 of the design
-  document](docs/DESIGN.md#1-architecture-decisions)** — no layout is hardcoded,
-  components are semantic rather than primitive, the browser talks only to the
-  device, the device API is a public contract, there is no second renderer,
-  assets are compiled in. A change that contradicts one of these is not a bad
+- **The architecture decisions in
+  [`docs/decisions/architecture.md`](docs/decisions/architecture.md)** — no
+  layout is hardcoded, components are semantic rather than primitive, the
+  browser talks only to the device, the device API is a public contract, there
+  is no second renderer, assets are compiled in. A change that contradicts one of these is not a bad
   patch, but it is a design conversation, and it happens in an issue.
 - **One board.** The Waveshare ESP32-S3-Touch-LCD-7 with the
   ESP32-S3-WROOM-1-N16R8 module. Support for a second display is not a small

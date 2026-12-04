@@ -25,47 +25,7 @@ This is a personal project published as open source. There is no commercial road
 
 ## 1. Architecture decisions
 
-Short ADRs. Each records a decision and its consequence so the discussion doesn't reopen.
-
-### ADR-1: Firmware is fixed, the UI is data
-
-One binary per board model. The UI definition arrives from outside as JSON and is parsed at runtime.
-
-Consequence: no layout can be hardcoded. Every component must be built dynamically from a description and destroyed without leaking memory. This constraint shapes the entire runtime.
-
-### ADR-2: Semantic components, not primitives
-
-Configuration says `"type": "light"`, not "a button 180×80 with a label".
-
-Consequence: improving a component in firmware improves every user's dashboard without touching their configuration. The design system ships over OTA, which makes OTA critical infrastructure rather than a convenience.
-
-Second consequence: anything not anticipated cannot be built. This is intentional.
-
-### ADR-3: Integrations are providers behind a neutral core
-
-The UI runtime does not know Home Assistant, MQTT or any other automation protocol. It consumes normalized resource state and emits semantic actions through a narrow provider interface. The bundled `direct` provider, the Home Assistant provider, the Shelly provider and the Tuya cloud provider implement that interface.
-
-Consequence: a component asks to `toggle` a light; it never constructs a Home Assistant `call_service` frame. Adding another system means writing an adapter, not forking the component library or the configuration parser. Home Assistant is the first production integration, not a runtime dependency.
-
-Integrations still terminate on the device. The browser talks exclusively to the device, and provider credentials remain there. The Home Assistant token never passes through the browser after initial entry. CORS is configured on the device, where we have control, and the editor works with no backend of any kind.
-
-### ADR-4: The device API is a public contract
-
-Rather than requiring a Home Assistant add-on, the device exposes a documented, versioned API. The bundled editor is its first client, not its only one.
-
-Consequence: anyone can build an alternative frontend, generate configuration from a script, write a CLI, or integrate a system other than Home Assistant. A HACS integration is a later convenience layer, never a dependency.
-
-### ADR-5: The screen is the preview
-
-There is no second renderer. The editor shows an abstract grid for arranging tiles; the result is viewed on the device in edit mode.
-
-Consequence: preview divergence is impossible by construction. No Emscripten build, no pixel-parity maintenance, no duplicated font pipeline. A remote mirror (framebuffer snapshot) is deferred — see section 15.
-
-### ADR-6: Assets are compiled into the firmware
-
-A curated set of icons and fonts ships in the binary. Nothing is fetched over HTTP.
-
-Consequence: no asset versioning, cache invalidation or flash management. New icons arrive via OTA alongside the components that need them.
+The six architecture decisions, ADR-1 to ADR-6, are in [`decisions/architecture.md`](decisions/architecture.md), each with its consequence and what it rejected, so the discussion does not reopen. They keep their numbers: `ADR-N` anywhere refers to them.
 
 ## 2. Topology
 
@@ -1278,15 +1238,7 @@ M0 is a weekend. M1–M3 carry the technical risk. M4–M5 are the bulk of the h
 
 ## 15. Deferred
 
-Ordered by when each is likely to become the limiting factor:
-
-- **More components** — thermostat, media player, weather, energy, presence, alarm. Added one at a time as real dashboards demand them.
-- **Remote preview** — `lv_snapshot_take()`, downscaled to 400×240 RGB565 (~190 KB), sent over WebSocket, drawn into a `<canvas>`. No second renderer, no WASM.
-- **Historical charts** via `history/history_during_period`.
-- **Schema migrator** — the version-check contract exists from schema 1 (section 3.4); the upgrade code is written when schema 2 is.
-- **HACS integration** — a convenience layer over the same device API, available on all Home Assistant installations (unlike an add-on, which requires HA OS or Supervised).
-- **Asset manager** — HTTP-fetched icons and fonts, once the built-in set stops sufficing.
-- **Additional boards** — each has different pins, panel and touch controller.
+What is put off — more components, a remote preview, historical charts, the schema migrator, a HACS integration, an asset manager and further boards — is recorded in [`decisions/architecture.md`](decisions/architecture.md) as decisions with the status `postponed`, in the order each is likely to become the limiting factor, with what each will be when it comes.
 
 ## 16. Open questions
 

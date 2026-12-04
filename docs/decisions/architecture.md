@@ -1,0 +1,115 @@
+# Architecture
+
+The decisions that shape the whole system, and the scope that was put off. ADR-1 to ADR-6 keep the numbers they had in [`DESIGN.md` §1](../DESIGN.md#1-architecture-decisions), and `ADR-N` cited anywhere in the code or the documents refers to them. They are written down so the discussion does not reopen; a change to one needs an issue behind it ([CONTRIBUTING.md](../../CONTRIBUTING.md)).
+
+The postponed decisions come after the ADRs, in the order each is likely to become the limiting factor.
+
+## ADR-1: Firmware is fixed, the UI is data
+
+Status: decided (#42)
+
+One binary per board model. The UI definition arrives from outside as JSON and is parsed at runtime.
+
+Consequence: no layout can be hardcoded. Every component must be built dynamically from a description and destroyed without leaking memory. This constraint shapes the entire runtime.
+
+**Rejected:** describing the dashboard in the firmware's own build, as ESPHome does, because every layout change then means validation, compilation and flashing a full image, which is the wrong loop for something rearranged several times a day ([`DESIGN.md` §0](../DESIGN.md#0-motivation)).
+
+## ADR-2: Semantic components, not primitives
+
+Status: decided (#42)
+
+Configuration says `"type": "light"`, not "a button 180×80 with a label".
+
+Consequence: improving a component in firmware improves every user's dashboard without touching their configuration. The design system ships over OTA, which makes OTA critical infrastructure rather than a convenience.
+
+Second consequence: anything not anticipated cannot be built. This is intentional.
+
+**Rejected:** a configuration of LVGL primitives with positions and sizes, as openHASP has, because it gives total freedom and turns every user into a UI designer ([`DESIGN.md` §0](../DESIGN.md#0-motivation)).
+
+## ADR-3: Integrations are providers behind a neutral core
+
+Status: decided (#42), made provider-neutral in #77
+
+The UI runtime does not know Home Assistant, MQTT or any other automation protocol. It consumes normalized resource state and emits semantic actions through a narrow provider interface. The bundled `direct` provider, the Home Assistant provider, the Shelly provider and the Tuya cloud provider implement that interface.
+
+Consequence: a component asks to `toggle` a light; it never constructs a Home Assistant `call_service` frame. Adding another system means writing an adapter, not forking the component library or the configuration parser. Home Assistant is the first production integration, not a runtime dependency.
+
+Integrations still terminate on the device. The browser talks exclusively to the device, and provider credentials remain there. The Home Assistant token never passes through the browser after initial entry. CORS is configured on the device, where we have control, and the editor works with no backend of any kind.
+
+**Rejected:** a runtime that speaks Home Assistant itself, because each further system would then mean forking the component library or the configuration parser. **Rejected:** a browser that talks to the automation system, because provider credentials would then leave the device.
+
+## ADR-4: The device API is a public contract
+
+Status: decided (#42)
+
+Rather than requiring a Home Assistant add-on, the device exposes a documented, versioned API. The bundled editor is its first client, not its only one. The contract is [`API.md`](../API.md).
+
+Consequence: anyone can build an alternative frontend, generate configuration from a script, write a CLI, or integrate a system other than Home Assistant. A HACS integration is a later convenience layer, never a dependency.
+
+**Rejected:** requiring a Home Assistant add-on, because an add-on runs only on Home Assistant OS or Supervised installations and ties every other client to Home Assistant.
+
+## ADR-5: The screen is the preview
+
+Status: decided (#42)
+
+There is no second renderer. The editor shows an abstract grid for arranging tiles; the result is viewed on the device in edit mode.
+
+Consequence: preview divergence is impossible by construction. No Emscripten build, no pixel-parity maintenance, no duplicated font pipeline. A remote mirror is postponed: see [the remote preview](#a-remote-preview-is-a-snapshot-of-the-screen-and-waits).
+
+**Rejected:** a second renderer in the browser, an Emscripten build of the UI, because its preview could diverge from the screen, and keeping it in step means pixel-parity maintenance and a duplicated font pipeline.
+
+## ADR-6: Assets are compiled into the firmware
+
+Status: decided (#42)
+
+A curated set of icons and fonts ships in the binary. Nothing is fetched over HTTP.
+
+Consequence: no asset versioning, cache invalidation or flash management. New icons arrive via OTA alongside the components that need them.
+
+**Rejected:** fetching icons and fonts over HTTP, because it brings asset versioning, cache invalidation and flash management. It is postponed rather than ruled out: see [the asset manager](#icons-and-fonts-stay-built-in-until-the-set-stops-sufficing).
+
+## Components are added one at a time, as real dashboards demand them
+
+Status: postponed (#42)
+
+Thermostat, media player, weather, energy, presence and alarm components are not built. Each is added when a real dashboard needs it, because a component designed without one is designed on speculation (ADR-2 makes the set curated on purpose).
+
+## A remote preview is a snapshot of the screen, and waits
+
+Status: postponed (#42)
+
+When it comes: `lv_snapshot_take()`, downscaled to 400×240 RGB565 (~190 KB), sent over WebSocket and drawn into a `<canvas>`.
+
+**Rejected:** a second renderer or a WASM build for the preview, for the reasons in [ADR-5](#adr-5-the-screen-is-the-preview).
+
+## Historical charts are postponed
+
+Status: postponed (#42)
+
+When they come, the data is Home Assistant's `history/history_during_period`.
+
+## The schema migrator is written with schema 2
+
+Status: postponed (#42)
+
+The version-check contract exists from schema 1 ([`DESIGN.md` §3.4](../DESIGN.md#34-migration)); the upgrade code is written when schema 2 is, because until then there is nothing to upgrade from.
+
+## A HACS integration is a layer over the device API, and waits
+
+Status: postponed (#42)
+
+A HACS integration would be a convenience layer over the same device API ([ADR-4](#adr-4-the-device-api-is-a-public-contract)), available on every Home Assistant installation.
+
+**Rejected:** a Home Assistant add-on in its place, because an add-on requires Home Assistant OS or Supervised.
+
+## Icons and fonts stay built in until the set stops sufficing
+
+Status: postponed (#42)
+
+An asset manager, with icons and fonts fetched over HTTP, comes once the built-in set stops sufficing ([ADR-6](#adr-6-assets-are-compiled-into-the-firmware)). The 3.75 MB of LittleFS in the partition table leaves room for it ([`DESIGN.md` §6.3](../DESIGN.md#63-partition-table)).
+
+## One board until someone brings another
+
+Status: postponed (#42)
+
+Slate supports the Waveshare ESP32-S3-Touch-LCD-7. Each further board has different pins, panel and touch controller, so one is added only if someone brings the board and is willing to test it ([`DESIGN.md` §0](../DESIGN.md#scope)).

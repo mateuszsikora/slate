@@ -8,7 +8,7 @@ What lives where. Each fact lives in one of these documents; the others link to 
 | [`API.md`](API.md) | Specification of the device API, contract v1: every endpoint, payload, error and WebSocket frame. |
 | [`CONFIGURATION.md`](CONFIGURATION.md) | Specification of the dashboard document, `schema` 1: every field, component, binding and validation error. |
 | [`DESIGN.md`](DESIGN.md) | The design document: the architecture and the reasoning behind the specifications, by numbered section. Code cites it as `DESIGN.md §N`. |
-| `decisions/` | Decisions, one file per domain, with what was rejected and why, and a generated index to read before deciding anything. |
+| [`decisions/`](decisions/README.md) | Decisions, one file per domain, with what was rejected and why, and a generated index to read before deciding anything. |
 | [`invariants.md`](invariants.md) | Numbered domain rules, each with the tests that enforce it. |
 | [`guides/development.md`](guides/development.md) | Toolchains, building, the build variants, CI, releases and dependency updates. |
 | [`guides/testing.md`](guides/testing.md) | Every test suite, how to run it and what it needs, firmware self-tests included. |

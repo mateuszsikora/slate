@@ -82,7 +82,7 @@ Proceed without asking when the design document already answers the question.
 
 - Branch from `main`: `git checkout -b <type>/<issue-number>-<short-slug>`, e.g. `feat/12-dev-ota-upload`.
 - Match the surrounding code: same naming, same error handling, same comment density. Where there is no surrounding code yet, follow ESP-IDF conventions for firmware and standard React/TypeScript conventions for the editor.
-- Respect the architecture decisions in §1 of the design document. In particular: no layout is hardcoded (ADR-1), components are semantic not primitive (ADR-2), the browser talks only to the device (ADR-3), the device API is a public contract (ADR-4), there is no second renderer (ADR-5), assets are compiled in (ADR-6).
+- Respect the architecture decisions in [`docs/decisions/architecture.md`](../decisions/architecture.md). In particular: no layout is hardcoded (ADR-1), components are semantic not primitive (ADR-2), the browser talks only to the device (ADR-3), the device API is a public contract (ADR-4), there is no second renderer (ADR-5), assets are compiled in (ADR-6).
 - Keep the diff scoped to the issue. Unrelated cleanups belong in a separate issue.
 - Do not commit secrets. Tokens live in NVS on the device, never in the repository.
 

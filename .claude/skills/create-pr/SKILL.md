@@ -71,7 +71,7 @@ Then:
   Then `gh issue view N --repo mateuszsikora/slate --comments` and read every comment: decisions are made in the comments, and the latest maintainer comment overrides the body (`docs/guides/agent-workflow.md` §3).
 - **Never invent an issue number, and never ask the user to create an issue.** If none fits, the PR says so in its opening line ("No issue behind this one — …", as #192 did).
 - Note which "Done when" items of the issue this PR completes. All of them → `Closes #N`. Some → `Refs #N`, and the PR names what remains.
-- If [`docs/DESIGN.md`](../../../docs/DESIGN.md) governs the change, note the section. A change to the device API (§4, ADR-4), the configuration shape or an ADR in §1 needs an issue behind it. If there is none, flag it in "Left open".
+- If [`docs/DESIGN.md`](../../../docs/DESIGN.md) governs the change, note the section. A change to the device API (§4, ADR-4), the configuration shape or an ADR in [`docs/decisions/architecture.md`](../../../docs/decisions/architecture.md) needs an issue behind it. If there is none, flag it in "Left open".
 
 ## 3. Verify
 
