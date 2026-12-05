@@ -191,8 +191,11 @@ static volatile bool s_network_up;
  * fails anywhere — a malformed body, rejected credentials, an unreachable
  * cloud — therefore leaves it, and everything keyed on it, untouched, and a
  * request that succeeds always moves it after the store already holds what
- * it names. Reading the store and this counter under the same lock is what
- * keeps a reader from pairing a new epoch with old credentials.
+ * it names. The one failure that moves it is a DELETE whose erase removed
+ * some fields and not others: no usable set is stored any more, so
+ * run_clear() commits the change and still answers store_failed. Reading
+ * the store and this counter under the same lock is what keeps a reader from
+ * pairing a new epoch with old credentials.
  */
 static _Atomic uint32_t s_intent_epoch;
 static _Atomic uint32_t s_credentials_epoch;

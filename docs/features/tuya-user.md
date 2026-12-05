@@ -109,13 +109,13 @@ If the card cannot read the settings it says `Tuya settings could not be loaded.
 | `Tuya rejected those credentials.` | the Access ID and Access Secret do not match, or the cloud refused the token |
 | `Tuya cloud subscription or quota problem — check iot.tuya.com.` | the project's plan or an API subscription is missing, expired or used up, or the cloud denied permission |
 | `Could not reach the Tuya cloud.` | the panel could not reach or understand the cloud, the cloud refused with an error other than the two above, or the account's device list is too large for the panel to read |
-| `The app account UID is the ID shown on iot.tuya.com under the linked app account, not an e-mail address.` | the UID contains a character other than letters, digits, `-`, `_`, `.` and `~` |
+| `The app account UID is the ID shown on iot.tuya.com under the linked app account, not an e-mail address.` | the UID contains a character other than letters, digits, `-`, `_`, `.` and `~`, or is just `.` or `..` |
 | `Check the four fields.` | a field is empty or too long |
 | `Panel busy — try again.` | another Tuya change is already being processed |
 | `The panel stopped answering while testing the connection.` | the panel did not answer within 25 seconds |
 | `Tuya could not be configured (<code>).` | anything else, for example `stale_configuration` when another change was made after this one and before it was stored; the newer change wins |
 
-If disconnecting fails the card says `Tuya could not be disconnected. (<code>)`, or `The panel did not answer.` After `store_failed` some credential fields can remain on the panel even when Tuya already shows as `unconfigured`; select **Disconnect** again while the card still offers it, or connect an account, which replaces all four fields.
+If disconnecting fails the card says `Tuya could not be disconnected. (<code>)`, `The panel did not answer.`, or, for a failure that carries no code, `Tuya could not be disconnected.` After `store_failed` some credential fields can remain on the panel even when Tuya already shows as `unconfigured`; select **Disconnect** again while the card still offers it, or connect an account, which replaces all four fields.
 
 ## See also
 
