@@ -686,6 +686,18 @@ client's; WebSocket control frames stay a transport mechanism with no
 application meaning. Sixty seconds without a client ping leaves edit mode, and
 does not disconnect a diagnostics client that is otherwise healthy.
 
+### WebSocket task budget
+
+`SLATE_WS_TASK_STACK` in `firmware/components/slate_ws/slate_ws.c` gives the
+`slate_ws` task 8192 bytes of internal RAM. `ws_task()` keeps 3680 bytes of
+log/JSON buffers live while `format_status_json()` adds 1120 bytes of
+provider/reason buffers and calls printf. Increasing these buffers or adding
+nested calls requires checking the remaining stack margin and adjusting the
+budget if needed.
+
+TODO(owner): measure the task's stack high-water mark on a physical panel;
+the hardware stack margin is not yet verified.
+
 ## The direct provider
 
 `direct` is how anything that is not Home Assistant drives the same components:
