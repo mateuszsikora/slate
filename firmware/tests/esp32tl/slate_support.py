@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import logging
 import re
 import struct
 
@@ -11,6 +12,8 @@ SSID = "slate-test"
 PASSWORD = "slate-test-password"
 PIN = "1234"
 BASE = "/api/v1"
+
+_LOG = logging.getLogger(__name__)
 
 
 def provision(board, *, pin=None):
@@ -101,7 +104,7 @@ def messages_of_type(ws, kind):
 
 def touch_report(board, touch, status, points=b""):
     """Retry a report only if the driver's read/clear race discarded it unread."""
-    for _ in range(5):
+    for attempt in range(1, 6):
         start = len(touch.reads)
         cleared = touch.next_write(register=0x814E)
         touch.set(0x814E, bytes([status]) + points)
@@ -109,6 +112,11 @@ def touch_report(board, touch, status, points=b""):
         if any(read.register == 0x814E and read.data[0] == status
                for read in touch.reads[start:]):
             return
+        if attempt < 5:
+            _LOG.warning(
+                "GT911 report 0x%02x cleared unread on attempt %d/5; retrying %d/5",
+                status, attempt, attempt + 1,
+            )
         board.wait(ms(1))
     raise AssertionError("GT911 driver cleared the touch report 5 times unread")
 
