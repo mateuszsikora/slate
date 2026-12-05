@@ -606,8 +606,16 @@ export function App() {
 
   /* --- Views ------------------------------------------------------------- */
 
+  /** Where the effect above is looking for the panel, or null when it is not looking. */
+  const fallbackOrigin = (): string | null => {
+    const name = info?.name
+    if (name === undefined || dirty || !servedByDevice()) return null
+    const origin = mdnsOrigin(name)
+    return window.location.origin === origin ? null : origin
+  }
+
   if (movingTo !== null) {
-    return <Unreachable movingTo={movingTo} onRetry={retry} />
+    return <Unreachable movingTo={movingTo} searching={null} onRetry={retry} />
   }
 
   if (phase === 'starting') {
@@ -620,7 +628,7 @@ export function App() {
   }
 
   if (phase === 'unreachable') {
-    return <Unreachable movingTo={null} onRetry={retry} />
+    return <Unreachable movingTo={null} searching={fallbackOrigin()} onRetry={retry} />
   }
 
   if (phase === 'unlock') {
