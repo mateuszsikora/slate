@@ -26,18 +26,18 @@ Read this before deciding anything: the question may already be settled. Each ro
 
 | Decision | File | Status |
 |---|---|---|
-| [Documentation is written by hand, and only the decisions index is generated](docs.md#documentation-is-written-by-hand-and-only-the-decisions-index-is-generated) | [`docs.md`](docs.md) | decided (this pull request) |
-| [The check uses the Python standard library only](docs.md#the-check-uses-the-python-standard-library-only) | [`docs.md`](docs.md) | decided (this pull request) |
-| [The ownership map lives in the script, and the table must match it](docs.md#the-ownership-map-lives-in-the-script-and-the-table-must-match-it) | [`docs.md`](docs.md) | decided (this pull request) |
-| [A directory is owned whole, minus its exceptions](docs.md#a-directory-is-owned-whole-minus-its-exceptions) | [`docs.md`](docs.md) | decided (this pull request) |
-| [A path no rule owns needs a new feature document](docs.md#a-path-no-rule-owns-needs-a-new-feature-document) | [`docs.md`](docs.md) | decided (this pull request) |
-| [Test files, lock files and pure version bumps need no documentation](docs.md#test-files-lock-files-and-pure-version-bumps-need-no-documentation) | [`docs.md`](docs.md) | decided (this pull request) |
-| [Firmware self-tests stay inline, and the check reads their conditionals](docs.md#firmware-self-tests-stay-inline-and-the-check-reads-their-conditionals) | [`docs.md`](docs.md) | decided (this pull request) |
-| [Agents read the contract from AGENTS.md alone](docs.md#agents-read-the-contract-from-agentsmd-alone) | [`docs.md`](docs.md) | decided (this pull request) |
-| [The check runs in CI, not as a git hook](docs.md#the-check-runs-in-ci-not-as-a-git-hook) | [`docs.md`](docs.md) | decided (this pull request) |
-| [The check runs on pull requests and on pushes to main](docs.md#the-check-runs-on-pull-requests-and-on-pushes-to-main) | [`docs.md`](docs.md) | decided (this pull request) |
-| [The check is required through the ci gate](docs.md#the-check-is-required-through-the-ci-gate) | [`docs.md`](docs.md) | decided (this pull request) |
-| [SKIP_DOCS_CHECK works locally and never in CI](docs.md#skip_docs_check-works-locally-and-never-in-ci) | [`docs.md`](docs.md) | decided (this pull request) |
-| [The decisions index is generated](docs.md#the-decisions-index-is-generated) | [`docs.md`](docs.md) | decided (this pull request) |
-| [Paths to documents are checked everywhere but in history](docs.md#paths-to-documents-are-checked-everywhere-but-in-history) | [`docs.md`](docs.md) | decided (this pull request) |
-| [Nothing points into a document by line number](docs.md#nothing-points-into-a-document-by-line-number) | [`docs.md`](docs.md) | decided (this pull request) |
+| [Documentation is written by hand, and only the decisions index is generated](docs.md#documentation-is-written-by-hand-and-only-the-decisions-index-is-generated) | [`docs.md`](docs.md) | decided (#209) |
+| [The check uses the Python standard library only](docs.md#the-check-uses-the-python-standard-library-only) | [`docs.md`](docs.md) | decided (#209) |
+| [The ownership map lives in the script, and the table must match it](docs.md#the-ownership-map-lives-in-the-script-and-the-table-must-match-it) | [`docs.md`](docs.md) | decided (#209) |
+| [A directory is owned whole, minus its exceptions](docs.md#a-directory-is-owned-whole-minus-its-exceptions) | [`docs.md`](docs.md) | decided (#209) |
+| [A path no rule owns needs a new feature document](docs.md#a-path-no-rule-owns-needs-a-new-feature-document) | [`docs.md`](docs.md) | decided (#209) |
+| [Test files, lock files and pure version bumps need no documentation](docs.md#test-files-lock-files-and-pure-version-bumps-need-no-documentation) | [`docs.md`](docs.md) | decided (#209) |
+| [Firmware self-tests stay inline, and the check reads their conditionals](docs.md#firmware-self-tests-stay-inline-and-the-check-reads-their-conditionals) | [`docs.md`](docs.md) | decided (#209) |
+| [Agents read the contract from AGENTS.md alone](docs.md#agents-read-the-contract-from-agentsmd-alone) | [`docs.md`](docs.md) | decided (#209) |
+| [The check runs in CI, not as a git hook](docs.md#the-check-runs-in-ci-not-as-a-git-hook) | [`docs.md`](docs.md) | decided (#209) |
+| [The check runs on pull requests and on pushes to main](docs.md#the-check-runs-on-pull-requests-and-on-pushes-to-main) | [`docs.md`](docs.md) | decided (#209) |
+| [The check is required through the ci gate](docs.md#the-check-is-required-through-the-ci-gate) | [`docs.md`](docs.md) | decided (#209) |
+| [SKIP_DOCS_CHECK works locally and never in CI](docs.md#skip_docs_check-works-locally-and-never-in-ci) | [`docs.md`](docs.md) | decided (#209) |
+| [The decisions index is generated](docs.md#the-decisions-index-is-generated) | [`docs.md`](docs.md) | decided (#209) |
+| [Paths to documents are checked everywhere but in history](docs.md#paths-to-documents-are-checked-everywhere-but-in-history) | [`docs.md`](docs.md) | decided (#209) |
+| [Nothing points into a document by line number](docs.md#nothing-points-into-a-document-by-line-number) | [`docs.md`](docs.md) | decided (#209) |

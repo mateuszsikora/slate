@@ -4,7 +4,7 @@ How Slate keeps its documentation current, and why the check that enforces it wo
 
 ## Documentation is written by hand, and only the decisions index is generated
 
-Status: decided (this pull request)
+Status: decided (#209)
 
 Every feature has a user document and a technical document, written by whoever changes the feature, in the same pull request. The check makes sure the right document changed; review makes sure what it says is true.
 
@@ -12,7 +12,7 @@ Every feature has a user document and a technical document, written by whoever c
 
 ## The check uses the Python standard library only
 
-Status: decided (this pull request)
+Status: decided (#209)
 
 `tools/docs/check.py` and `tools/docs/decisions_index.py` run with the system's `python3` and nothing installed, on a contributor's machine and in CI alike. They read Markdown with a few regular expressions for links, headings and fences, and git through its command line.
 
@@ -20,7 +20,7 @@ Status: decided (this pull request)
 
 ## The ownership map lives in the script, and the table must match it
 
-Status: decided (this pull request)
+Status: decided (#209)
 
 `RULES` in `check.py` is the map. The table in [`features/README.md`](../features/README.md#ownership-map) is the same map for people to read, and the check fails when the two differ. `AGENTS.md` restates it once more as a table, which nothing checks; the rule for the check itself (C5) is what keeps it in step.
 
@@ -28,7 +28,7 @@ Status: decided (this pull request)
 
 ## A directory is owned whole, minus its exceptions
 
-Status: decided (this pull request)
+Status: decided (#209)
 
 A rule matches a whole directory and carves out the parts another rule owns: F14 owns `editor/` except the Home Assistant, update and generated files that F4, F12 and F11 own. A new file in the directory is then owned from its first line. Files are named one by one only where a directory really has several owners, such as `.github/`.
 
@@ -36,7 +36,7 @@ A rule matches a whole directory and carves out the parts another rule owns: F14
 
 ## A path no rule owns needs a new feature document
 
-Status: decided (this pull request)
+Status: decided (#209)
 
 Under `firmware/`, `editor/`, `flasher/` and `tools/`, a changed path that no other rule owns (F0) needs a feature document added on the branch. A document moved with `git mv` is not new.
 
@@ -44,7 +44,7 @@ Under `firmware/`, `editor/`, `flasher/` and `tools/`, a changed path that no ot
 
 ## Test files, lock files and pure version bumps need no documentation
 
-Status: decided (this pull request)
+Status: decided (#209)
 
 These are set aside on the source side before any rule runs. A test describes behaviour rather than changing it. A lock file follows its manifest, which has its own rule. A bump whose only change is a version, of an Action or of an npm dependency, changes nothing a document says.
 
@@ -54,7 +54,7 @@ A version the documentation names is not a pure bump: ESP-IDF and Node in the wo
 
 ## Firmware self-tests stay inline, and the check reads their conditionals
 
-Status: decided (this pull request)
+Status: decided (#209)
 
 The firmware self-tests are compiled into the files they test, inside `#ifdef SLATE_<X>_SELFTEST`, because they test `static` functions. The check sets aside a change only when it lies wholly inside the branch that compiles with the self-test on, and counts any condition it cannot be sure of as production code.
 
@@ -62,7 +62,7 @@ The firmware self-tests are compiled into the files they test, inside `#ifdef SL
 
 ## Agents read the contract from AGENTS.md alone
 
-Status: decided (this pull request)
+Status: decided (#209)
 
 `AGENTS.md` carries the contract and its "You changed → You must also update" table, and `CLAUDE.md` is a symlink to it, so Claude Code, Codex and any other agent read one file. It stays short and links into `docs/` for the reasoning.
 
@@ -70,7 +70,7 @@ Status: decided (this pull request)
 
 ## The check runs in CI, not as a git hook
 
-Status: decided (this pull request)
+Status: decided (#209)
 
 The check looks at the whole branch against its base, so a branch is judged as the pull request will be.
 
@@ -78,7 +78,7 @@ The check looks at the whole branch against its base, so a branch is judged as t
 
 ## The check runs on pull requests and on pushes to main
 
-Status: decided (this pull request)
+Status: decided (#209)
 
 On a pull request the job compares the branch with its base. On a push to `main` the branch is `main`, so no path has changed and only the integrity checks run. Those are what two pull requests can break together while each passes alone: both take the same invariant number, or one renames a heading the other links to. `main` does not require a branch to be up to date before it merges, so both land, and without the run on the push the breakage would surface in the next, unrelated pull request, failing for an author who did not cause it. The run on the push turns `ci` red on the merge that broke the tree.
 
@@ -86,7 +86,7 @@ On a pull request the job compares the branch with its base. On a push to `main`
 
 ## The check is required through the ci gate
 
-Status: decided (this pull request)
+Status: decided (#209)
 
 The documentation job is one of the jobs the `ci` gate waits on, and `ci` is the only required check on `main`. A failed documentation job fails the gate.
 
@@ -94,7 +94,7 @@ The documentation job is one of the jobs the `ci` gate waits on, and `ci` is the
 
 ## SKIP_DOCS_CHECK works locally and never in CI
 
-Status: decided (this pull request)
+Status: decided (#209)
 
 `SKIP_DOCS_CHECK=1` lets work in progress run other tools without the check failing. When `CI` is set, the check ignores it and says so.
 
@@ -102,7 +102,7 @@ Status: decided (this pull request)
 
 ## The decisions index is generated
 
-Status: decided (this pull request)
+Status: decided (#209)
 
 `docs/decisions/README.md` is written by `tools/docs/decisions_index.py`, and the check fails when it is stale.
 
@@ -110,7 +110,7 @@ Status: decided (this pull request)
 
 ## Paths to documents are checked everywhere but in history
 
-Status: decided (this pull request)
+Status: decided (#209)
 
 Code comments, Kconfig help and workflows name documents by repository path, and a document that moves would otherwise leave those paths behind. So every `docs/<file>.md` named in the tree must exist, in a link or in plain text. The decisions and the records are exempt for plain text, because they are history: a decision names what it rejected or replaced, and a record names what existed when it was measured. Their links are still checked.
 
@@ -118,7 +118,7 @@ Code comments, Kconfig help and workflows name documents by repository path, and
 
 ## Nothing points into a document by line number
 
-Status: decided (this pull request)
+Status: decided (#209)
 
 References to a document use its heading anchors. The check fails on `file.md:12` and `#L12`.
 
