@@ -358,11 +358,10 @@ all.
 
 `GET /ha` returns `{"configured":true,"url":"http://…"}` or an unconfigured
 response with a null URL. It never returns the long-lived token. `DELETE /ha`
-answers `204`, removes that token and clears HA runtime state. It erases the
-stored credentials first and then asks the provider to reload: `500
-store_failed` means the erase failed, and `503 ha_busy` means the reload could
-not be queued. After `ha_busy` the credentials are already erased, but the
-connection that was open keeps running until the provider next reloads.
+answers `204`, removes that token and clears HA runtime state. It is queued
+behind any `POST /ha` already waiting, so it can take as long as a credential
+test (up to 12 seconds per test ahead of it). `503 ha_busy` means the queue was
+full and nothing was erased; `500 store_failed` means the erase failed.
 
 The editor fetches the full configuration catalog in four stages: `entities`,
 `devices`, `areas`, then `states`. `POST /ha/catalog` with `{"stage":"entities"}`

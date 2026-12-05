@@ -103,8 +103,8 @@ Every request goes to `/api/v1` on the page's origin (`ClientOptions.origin`, em
 | `identify()` | `POST /identify` | 5 s |
 | `factoryReset()` | `POST /factory_reset` | 30 s |
 | `resources(provider)` | `GET /resources?provider=<id>`, or the `ha` catalog | 5 s per request |
-| `haConfiguration()`, `discoverHomeAssistant()`, `disconnectHomeAssistant()` | `GET /ha`, `GET /ha/discover`, `DELETE /ha` | 5 s |
-| `configureHomeAssistant(url, token)` | `POST /ha` | 20 s |
+| `haConfiguration()`, `discoverHomeAssistant()` | `GET /ha`, `GET /ha/discover` | 5 s |
+| `configureHomeAssistant(url, token)`, `disconnectHomeAssistant()` | `POST /ha`, `DELETE /ha`; a disconnect waits behind a credential test | 20 s |
 | `tuyaConfiguration()` | `GET /tuya` | 5 s |
 | `configureTuya(region, accessId, secret, uid)` | `POST /tuya` | 25 s |
 | `disconnectTuya()` | `DELETE /tuya` | 15 s |

@@ -233,7 +233,8 @@ const DEFAULT_TIMEOUT_MS = 5000
  * than an ordinary LAN request without meaning the panel is unreachable. */
 const FACTORY_RESET_TIMEOUT_MS = 30000
 
-/* Credential testing includes a WebSocket connection to Home Assistant. */
+/* Credential testing includes a WebSocket connection to Home Assistant. A
+ * disconnect waits behind a test already running, so it gets the same budget. */
 const HA_CONFIGURATION_TIMEOUT_MS = 20000
 
 /* Tuya credential testing is a signed round trip to the Tuya cloud. */
@@ -391,7 +392,9 @@ export class DeviceClient {
   }
 
   disconnectHomeAssistant(): Promise<void> {
-    return this.request<void>('DELETE', '/ha').then(() => this.invalidateHomeAssistantCatalog())
+    return this.request<void>('DELETE', '/ha', { timeoutMs: HA_CONFIGURATION_TIMEOUT_MS }).then(() =>
+      this.invalidateHomeAssistantCatalog(),
+    )
   }
 
   tuyaConfiguration(): Promise<TuyaConfiguration> {

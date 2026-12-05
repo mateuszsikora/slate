@@ -179,6 +179,10 @@ typedef struct {
 
 typedef struct {
     httpd_req_t *request;
+    /* DELETE /ha: erase rather than test and store. Carried by the same worker
+     * so that a refusal for a full queue comes before anything is erased, and
+     * so that a disconnect cannot overtake a test that was sent before it. */
+    bool clear;
     char url[SLATE_HA_URL_MAX_LEN];
     char uri[WS_URI_MAX];
     char token[SLATE_HA_TOKEN_MAX_LEN];
@@ -1587,6 +1591,30 @@ static esp_err_t configure_handler(httpd_req_t *req)
     return ESP_OK;
 }
 
+/** Reload the manager onto what the store now holds, then answer 204. */
+static void reload_and_answer(httpd_req_t *request)
+{
+    /* The dedicated worker is the only sender that waits for reload, so its
+     * task notification cannot collide with another protocol. */
+    ulTaskNotifyTake(pdTRUE, 0);
+    if (!command_send(CMD_RELOAD, 0, xTaskGetCurrentTaskHandle(), portMAX_DELAY)) {
+        slate_api_refuse(request, "500 Internal Server Error", "reload_failed");
+        return;
+    }
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    httpd_resp_set_status(request, "204 No Content");
+    httpd_resp_send(request, NULL, 0);
+}
+
+static void run_clear(configure_job_t *job)
+{
+    if (slate_store_ha_clear() != ESP_OK) {
+        slate_api_refuse(job->request, "500 Internal Server Error", "store_failed");
+        return;
+    }
+    reload_and_answer(job->request);
+}
+
 static void configure_task(void *arg)
 {
     (void) arg;
@@ -1594,6 +1622,13 @@ static void configure_task(void *arg)
 
     for (;;) {
         if (xQueueReceive(s_config_jobs, &job, portMAX_DELAY) != pdTRUE) {
+            continue;
+        }
+
+        if (job->clear) {
+            run_clear(job);
+            httpd_req_async_handler_complete(job->request);
+            free(job);
             continue;
         }
 
@@ -1610,17 +1645,7 @@ static void configure_task(void *arg)
         } else if (stored != ESP_OK) {
             slate_api_refuse(job->request, "500 Internal Server Error", "store_failed");
         } else {
-            /* The dedicated worker is the only sender that waits for reload,
-             * so its task notification cannot collide with another protocol. */
-            ulTaskNotifyTake(pdTRUE, 0);
-            if (!command_send(CMD_RELOAD, 0, xTaskGetCurrentTaskHandle(),
-                              portMAX_DELAY)) {
-                slate_api_refuse(job->request, "500 Internal Server Error", "reload_failed");
-            } else {
-                ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-                httpd_resp_set_status(job->request, "204 No Content");
-                httpd_resp_send(job->request, NULL, 0);
-            }
+            reload_and_answer(job->request);
         }
 
         httpd_req_async_handler_complete(job->request);
@@ -1690,16 +1715,24 @@ static esp_err_t configuration_handler(httpd_req_t *req)
 
 static esp_err_t disconnect_handler(httpd_req_t *req)
 {
-    esp_err_t err = slate_store_ha_clear();
+    configure_job_t *job = calloc(1, sizeof(*job));
+    if (job == NULL) {
+        return slate_api_send_json(req, NULL);
+    }
+    job->clear = true;
+    esp_err_t err = httpd_req_async_handler_begin(req, &job->request);
     if (err != ESP_OK) {
-        return slate_api_refuse(req, "500 Internal Server Error", "store_failed");
+        free(job);
+        return slate_api_send_json(req, NULL);
     }
-    if (!command_send(CMD_RELOAD, 0, NULL, pdMS_TO_TICKS(100))) {
-        return slate_api_refuse(req, "503 Service Unavailable", "ha_busy");
+    /* Refused before anything is erased: a disconnect either happens whole or
+     * leaves the stored credentials and the live connection as they were. */
+    if (xQueueSend(s_config_jobs, &job, 0) != pdTRUE) {
+        slate_api_refuse(job->request, "503 Service Unavailable", "ha_busy");
+        httpd_req_async_handler_complete(job->request);
+        free(job);
     }
-
-    httpd_resp_set_status(req, "204 No Content");
-    return httpd_resp_send(req, NULL, 0);
+    return ESP_OK;
 }
 
 static bool catalog_expired_locked(void)

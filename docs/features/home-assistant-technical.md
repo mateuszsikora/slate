@@ -115,7 +115,7 @@ A correlation lives `ACTION_CORRELATION_US` (3.5 s), half a second longer than t
 
 `configure_task` runs `test_credentials()`: a separate client (task `ha_test_ws`, auto-reconnect off, 8 s network timeout) that waits up to `CONNECT_TEST_TIMEOUT_MS` (12 s) for `auth_ok`, `auth_invalid`, a transport failure or a protocol fault (a redirect, or a frame `message_append()` refuses as malformed or oversized). A reply that is not JSON or has no `type` ends nothing: the test runs on to the 12 s limit. Only `auth_ok` stores the pair with `slate_store_ha_set()` (one NVS commit) and posts `CMD_RELOAD`, waiting on a task notification until the manager has restarted the connection; then it answers `204`. The live connection and stored credentials are untouched by every other outcome.
 
-`disconnect_handler()` (`DELETE /ha`) calls `slate_store_ha_clear()` and posts `CMD_RELOAD`, which ends at `unconfigured`. `configuration_handler()` (`GET /ha`) returns whether a token is stored and the URL, never the token.
+`disconnect_handler()` (`DELETE /ha`) hands a `configure_job_t` with `clear` set to the same `configure_task`, so it waits behind any test already queued and cannot overtake one sent before it. The worker's `run_clear()` calls `slate_store_ha_clear()`, posts `CMD_RELOAD` (which ends at `unconfigured`) and waits for it like a stored test does, then answers `204`. A full queue answers `503 ha_busy` before anything is erased. `configuration_handler()` (`GET /ha`) returns whether a token is stored and the URL, never the token.
 
 `discovery_handler()` (`GET /ha/discover`) runs `discover_instances()`: an mDNS PTR query for `_home-assistant._tcp` (3 s, at most 8 results) on the responder `slate_mdns` owns. An answer is kept only when its `internal_url` TXT value is a URL `websocket_uri()` accepts; the scheme is never guessed from the port. `name` is `location_name`, else the instance name, else `Home Assistant`; `uuid` is the TXT `uuid` or empty. Duplicates by `uuid` or URL are dropped.
 
@@ -159,8 +159,8 @@ Build flag: `-DSLATE_HA_SELFTEST=1` compiles the self-tests below and runs them 
 | `POST /ha` | `502 ha_unreachable` | No `auth_ok` within 12 s: connection or TLS failure, a redirect, a malformed reply, or no memory for the test |
 | `POST /ha` | `503 ha_busy` | Two configuration jobs already waiting behind the one being tested |
 | `POST /ha` | `500 store_failed`, `500 reload_failed` | NVS write failed; the reload command could not be queued after storing |
-| `DELETE /ha` | `500 store_failed` | NVS erase failed |
-| `DELETE /ha` | `503 ha_busy` | Manager queue full for 100 ms; the credentials are already erased and the live connection runs until the next reload |
+| `DELETE /ha` | `500 store_failed`, `500 reload_failed` | NVS erase failed; the reload command could not be queued after erasing |
+| `DELETE /ha` | `503 ha_busy` | Two configuration jobs already waiting; nothing was erased |
 | `GET /ha/discover` | `503 discovery_unavailable` | The mDNS responder is not running, or the query failed |
 | `POST /ha/catalog` | `400 catalog_stage_invalid` | `stage` is not `entities`, `devices`, `areas` or `states` |
 | `POST /ha/catalog` | `409 provider_unavailable` | Not authenticated to Home Assistant (unconfigured, offline, rejected) |
