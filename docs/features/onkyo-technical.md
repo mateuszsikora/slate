@@ -129,7 +129,7 @@ Action results passed to `slate_action_result()`:
 | `offline` | the network was down, or the receiver has no open connection |
 | `unreachable` | the role supports the action but the send failed |
 
-A send that fails inside `run_command()` disconnects the device without republishing it. While other receivers keep the status `degraded`, that receiver's tiles stay fresh, and taps on them are answered `offline`, until it reconnects and answers.
+A send that fails inside `run_command()` disconnects the device and republishes it, so its tiles are dimmed at once even while other receivers keep the status `degraded`; taps on them are answered `offline` until it reconnects and answers.
 
 Other log lines an operator acts on:
 

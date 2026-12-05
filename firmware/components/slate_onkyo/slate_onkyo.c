@@ -640,6 +640,13 @@ static void run_command(const command_t *command)
         break; /* readings, and §5.2 gives them no actions */
     }
 
+    if (device->fd < 0) {
+        /* send_command() dropped the connection under the write. Say so on the
+         * receiver's tiles now: with another receiver still connected the
+         * provider stays `degraded` rather than `offline`, and nothing else
+         * would mark these tiles unavailable until the reconnect. */
+        publish_device((size_t)(device - s_devices));
+    }
     if (!sent) {
         /* Two different failures wore one name before: a role that has no such
          * action, and a socket that died under the write. `shelly` tells them
