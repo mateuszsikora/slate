@@ -290,10 +290,21 @@ export function App() {
    * `slate-<mac6>.local` for exactly this, so the editor asks that name whether
    * the same panel is there and moves the page. The new origin starts its own
    * session, asking for the PIN again when one is configured.
+   *
+   * `fallbackName` is the one statement of when that is possible; the
+   * "not answering" page reads it too, so it says the page is trying only
+   * while it is.
    */
+  const fallbackName =
+    info?.name !== undefined &&
+    !dirty &&
+    servedByDevice() &&
+    window.location.origin !== mdnsOrigin(info.name)
+      ? info.name
+      : null
+
   useEffect(() => {
-    const name = info?.name
-    if (name === undefined || movingTo !== null || dirty || !servedByDevice()) {
+    if (fallbackName === null || movingTo !== null) {
       return
     }
     const offline = phase === 'unreachable' || (phase === 'ready' && connection === 'offline')
@@ -301,29 +312,32 @@ export function App() {
       return
     }
 
-    const origin = mdnsOrigin(name)
-    if (window.location.origin === origin) {
-      return
-    }
-
+    const origin = mdnsOrigin(fallbackName)
     let cancelled = false
-    const timer = window.setTimeout(() => {
-      void deviceAnswersAt(origin, name).then((answered) => {
-        if (answered && !cancelled) {
+    let timer = 0
+    const probe = () => {
+      void deviceAnswersAt(origin, fallbackName).then((answered) => {
+        if (cancelled) return
+        if (answered) {
           setMovingTo(origin)
           window.location.assign(origin)
+        } else {
+          /* Keep asking for as long as the page is offline, so the page that
+           * says it is trying is still trying. */
+          timer = window.setTimeout(probe, 10000)
         }
       })
-      /* Not immediately: §9.4's first reconnect attempt is a second away, and
-       * a page that jumps origin during a two-second router hiccup is worse
-       * than one that waits for the hiccup to end. */
-    }, 5000)
+    }
+    /* Not immediately: §9.4's first reconnect attempt is a second away, and
+     * a page that jumps origin during a two-second router hiccup is worse
+     * than one that waits for the hiccup to end. */
+    timer = window.setTimeout(probe, 5000)
 
     return () => {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [phase, connection, dirty, info, movingTo])
+  }, [phase, connection, fallbackName, movingTo])
 
   /* --- Edit mode (§6.5) -------------------------------------------------- */
 
@@ -606,14 +620,6 @@ export function App() {
 
   /* --- Views ------------------------------------------------------------- */
 
-  /** Where the effect above is looking for the panel, or null when it is not looking. */
-  const fallbackOrigin = (): string | null => {
-    const name = info?.name
-    if (name === undefined || dirty || !servedByDevice()) return null
-    const origin = mdnsOrigin(name)
-    return window.location.origin === origin ? null : origin
-  }
-
   if (movingTo !== null) {
     return <Unreachable movingTo={movingTo} searching={null} onRetry={retry} />
   }
@@ -628,7 +634,7 @@ export function App() {
   }
 
   if (phase === 'unreachable') {
-    return <Unreachable movingTo={null} searching={fallbackOrigin()} onRetry={retry} />
+    return <Unreachable movingTo={null} searching={fallbackName === null ? null : mdnsOrigin(fallbackName)} onRetry={retry} />
   }
 
   if (phase === 'unlock') {
