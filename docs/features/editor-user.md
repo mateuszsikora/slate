@@ -52,7 +52,7 @@ The grid is four columns by three rows, the same as the panel.
 | `Sensor` | 1×1, 2×1, 2×2 |
 | `Scene` | 1×1, and 4×1 for a bar of two to five scenes |
 
-A tile shows its component, its label or resource (`Choose a resource` when it has none), its provider and resource (`not bound` when it has no binding) and its size. A move or resize that would overlap another tile or leave the grid is refused with `That size or position overlaps another tile or leaves the grid.`; a new tile with no room left gives `There is no <w>×<h> space left.`
+A tile shows its component, its label or resource (blank for a new tile, whose resource is empty until you choose one; `Choose a resource` only for a tile with no binding at all), its provider and resource (`not bound` when it has no binding) and its size. A move or resize that would overlap another tile or leave the grid is refused with `That size or position overlaps another tile or leaves the grid.`; a new tile with no room left gives `There is no <w>×<h> space left.`
 
 ## Set up a tile in the inspector
 
@@ -95,7 +95,7 @@ What each item shows on the panel is in [dashboard-user.md](dashboard-user.md).
 - Select a tab to open that page. The home page's tab is marked and its tooltip says `Home page`.
 - `Page` in the page row renames the page; empty falls back to its id.
 - `Make home` makes this page the one the panel shows first.
-- `Delete page` removes it. The last page cannot be deleted: `A dashboard must keep at least one page.`
+- `Delete page` removes it. The last page cannot be deleted: the button is disabled and its tooltip reads `A dashboard must keep at least one page`.
 
 ## Preview on the panel
 
@@ -111,10 +111,10 @@ Changes start as a draft in the browser. To see them on the panel while you work
 |---|---|
 | `No unpublished changes` | The draft is what the panel has stored. |
 | `Preview is paused. Enter preview mode to update the panel.` | There are changes and preview is off. |
-| `Waiting to update the panel.` | Preview was just turned on. |
+| `Waiting to update the panel.` | Preview was just turned on. It shows for an instant before `Updating panel…`. |
 | `Updating panel…` | A change is on its way. |
 | `Live on panel` | The panel shows the draft. |
-| `The panel is offline; the draft remains in this browser.` or `Connection lost; the draft remains in this browser.` | The connection dropped. Preview is turned off; the draft is kept. |
+| `Connection lost; the draft remains in this browser.` | The connection dropped. It shows for an instant: preview is turned off, so the status then reads `Preview is paused. Enter preview mode to update the panel.` The draft is kept. |
 | `The draft is not valid yet (<code>).` or `Tile <id> is not valid yet (<code>).` | The panel refused the draft; the code names the problem in [the configuration reference](../CONFIGURATION.md#validation-errors). |
 | `Enter preview mode before sending live changes.` | The panel had left edit mode. |
 | `The panel did not answer; the draft remains in this browser.` | The request did not reach the panel. |
@@ -167,7 +167,7 @@ Other panel settings live elsewhere:
 - **Tuya**: region, Access ID, Access Secret and app account UID, then `Test and connect`. See [tuya-user.md](tuya-user.md).
 - **External API**: create up to four access keys for your own scripts. A new key is shown once; closing the dialog before copying it asks `This key is shown only once. Close without copying it?`. See [direct-user.md](direct-user.md).
 
-Shelly and Onkyo have no card: type the device's address as the tile's resource. See [shelly-user.md](shelly-user.md) and [onkyo-user.md](onkyo-user.md). How providers report their status is in [providers-user.md](providers-user.md).
+Shelly and Onkyo have no card: type the resource ID, the device's address followed by what to control (for example `192.168.1.51/switch:0` or `192.168.1.60/main`), as the tile's resource. See [shelly-user.md](shelly-user.md) and [onkyo-user.md](onkyo-user.md). How providers report their status is in [providers-user.md](providers-user.md).
 
 ## Identify or reset the panel
 

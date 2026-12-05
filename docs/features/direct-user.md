@@ -77,7 +77,7 @@ While it runs, the agent prints:
 | `panel closed the connection (<code>)`, `the panel closed the connection` | The connection ended, for example because the panel restarted or a key was revoked. Exits with 1. |
 | `set SLATE_API_KEY to a named External API key` | Neither variable is set. Exits with 2. |
 
-The agent exits with 0 when you press Ctrl-C. It does not reconnect after a disconnection, so restart it yourself. If you started it with `SLATE_TOKEN`, it also prints the panel's `status:` heartbeats and its log lines.
+The agent exits with 0 when you press Ctrl-C once it is connected; pressed while it is still connecting, Ctrl-C ends it with a Python traceback. It does not reconnect after a disconnection, so restart it yourself. If you started it with `SLATE_TOKEN`, it also prints the panel's `status:` heartbeats and its log lines.
 
 > **Known limitation.** With an External API key, the panel sends nothing over the connection between actions. `agent.py` waits 30 seconds for a frame and then stops with a Python traceback ending in `TimeoutError: timed out`. So the agent exits after 30 seconds without a tap. It also ends with a traceback when it cannot reach the panel at all.
 
@@ -99,7 +99,7 @@ To write your own client, follow [the WebSocket section](../API.md#websocket) an
 | The panel restarts | It holds no `direct` state after a restart. Every `direct` tile shows its placeholder until your program publishes again, and any attached client has to reconnect. |
 | You publish a new dashboard that keeps a binding | That tile keeps the value it had. |
 
-The editor's External API card shows the same provider status (`online`, `degraded` or `offline`). Until something has published, the resource picker reads `No External API resources have published state yet. Type an ID above, publish the dashboard, then send that resource to the panel.` How each component draws these states is in [the dashboard's user document](dashboard-user.md).
+The editor's External API card shows the same provider status (`online`, `degraded` or `offline`). Until something has published, the resource picker reads `No supported External API resources were found.` Once resources have published but none fits the tile's kind, the chosen area or the search, it reads `No External API resources have published state yet. Type an ID above, publish the dashboard, then send that resource to the panel.` How each component draws these states is in [the dashboard's user document](dashboard-user.md).
 
 ## See also
 

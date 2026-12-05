@@ -29,9 +29,9 @@ Reinstalling from the page later, without erasing, keeps the dashboard and setti
 The editor's sidebar has a **Firmware updates** section. It appears once the editor has read the panel's update status; it is absent if the panel never answered that request.
 
 1. Read the headline. `Slate 1.0.0 is the current release.` means nothing newer is on offer (or the panel has not looked yet); `Slate 1.1.0 is available.` means a newer release was found.
-2. Press **Check now** to look immediately instead of waiting for the daily check. The button reads `Checking…` while the panel looks.
+2. Press **Check now** to look immediately instead of waiting for the daily check. The button reads `Checking…` while the panel looks. The section learns that the check has ended only at its next once-a-minute refresh, so `Checking…` and the disabled buttons can stay for up to a minute after a quick check.
 3. Press **Install 1.1.0** (the button names the offered version). The editor asks `Install Slate 1.1.0? The panel downloads the release, verifies its checksum and restarts. The dashboard, credentials and settings are kept.`
-4. Confirm. The headline becomes `Downloading and verifying… 42%` with a progress bar, then `Installed. The panel is restarting into the new firmware.` About three seconds later the panel restarts.
+4. Confirm. The headline becomes `Downloading and verifying… 42%` with a progress bar, then `Installed. The panel is restarting into the new firmware.` About three seconds later the panel restarts. The section reads the progress every 1.5 seconds only after its once-a-minute refresh has seen the download running, so the bar can sit at 0% for up to a minute first; a download that ends within that minute can restart the panel before the section ever shows `Installed.`
 5. When the panel answers again (the section refreshes once a minute), the headline names the new version as the current release.
 
 While a check, a download or a restart is under way, the buttons and the checkbox are disabled.
@@ -110,8 +110,8 @@ A problem with the last check or install is shown below the headline and stays u
 
 | Message | Cause, and what to do |
 |---|---|
-| `The panel is not on a network, so it could not check.` | The panel was not connected to WiFi. It tries again in five minutes. |
-| `The update server did not answer.` | The server could not be reached or answered with an error. The panel tries again in an hour; **Check now** tries at once. |
+| `The panel is not on a network, so it could not check.` | The panel was not connected to WiFi. With the daily check on, it tries again in five minutes; with it off, only when asked. |
+| `The update server did not answer.` | The server could not be reached or answered with an error. With the daily check on, the panel tries again in an hour; with it off, it does not try again by itself. **Check now** tries at once. |
 | `The update channel has no release published yet.` | Nothing is published on the channel. Not a fault. |
 | `That release is no longer published. The panel is looking for the current one.` | A newer release replaced the one offered. The panel checks again by itself; install the version it then offers. |
 | `The update server answered with something that is not a Slate manifest.` | The server's answer was not a valid release description. |

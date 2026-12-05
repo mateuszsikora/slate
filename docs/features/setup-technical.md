@@ -12,7 +12,7 @@ How a panel gets onto a network and stays reachable: the station and its state m
 2. `start_api()` calls `slate_setup_init()` after `slate_api_init()`. It creates the `slate_setup` task, registers the routes and subscribes to `SLATE_WIFI_EVENT` **before** the station exists: `SLATE_WIFI_EVENT_SETUP_REQUESTED` is posted once, milliseconds after `slate_wifi_init()` finds NVS empty, and a subscriber that arrives later never raises an access point.
 3. `start_network()` registers `main.c`'s `network_event()` logger, then calls `slate_wifi_init()`, the providers' `*_start()`, `slate_mdns_init()` and `slate_ha_start()`. If `slate_wifi_init()` fails, `start_network()` returns before mDNS and the providers.
 
-Every one of these failures is logged and the boot continues; none is `ESP_ERROR_CHECK`ed.
+Every other failure here is logged and the boot continues. The one exception is the `network_event()` registration, which is `ESP_ERROR_CHECK`ed: if it fails, the panel aborts and restarts.
 
 ### The station: `slate_wifi`
 
@@ -70,7 +70,7 @@ All lwIP calls go through `esp_netif_tcpip_exec()`. `MSG_DISCONNECTED`, `MSG_APP
 
 `raise_ap(reason)`:
 
-1. If the access point is already up, only `present_setup_card()` runs again (the reason changed).
+1. If the access point is already up, only `present_setup_card()` runs again (the reason changed). `configure_ap()` does not, so the network keeps the authentication it came up with, while the redrawn card reads `setup_ap_pass` afresh: after a `POST /wifi` that changed `setup_password` and a join that failed, the card shows the new passphrase and a `WIFI:T:WPA` QR for a network that is still open, or `nopass` for one that still wants the old passphrase. The two agree again the next time the access point is raised.
 2. `create_ap_netif()` on first use: `esp_netif_create_default_wifi_ap()`, DHCP server option `ESP_NETIF_DOMAIN_NAME_SERVER` with `192.168.4.1` as the DNS server, and `ESP_NETIF_CAPTIVEPORTAL_URI` (RFC 8910, option 114) set to `http://192.168.4.1`.
 3. `esp_wifi_set_mode(WIFI_MODE_APSTA)`, then `configure_ap()`: SSID `slate_store_device_name()`, channel `AP_CHANNEL` (1; the driver moves it to the station's channel when the station associates), `AP_MAX_CLIENTS` (4), open unless `setup_ap_pass` holds at least 8 characters, then `WIFI_AUTH_WPA2_PSK`. On failure the mode goes back to `WIFI_MODE_STA`.
 4. Check that the interface came up on `SLATE_SETUP_AP_ADDRESS` (`192.168.4.1`, defined in `slate_api.h`), which the token exception and the DNS bind are keyed on.
@@ -161,7 +161,7 @@ Compile-time constants: in `slate_wifi.c`, `COLD_BOOT_ATTEMPTS` 3, `STATION_LOST
 
 ### On the panel
 
-`setup_message()` writes the last line of the setup card or banner from `last_error` at the moment the access point is raised or re-raised:
+`setup_message()` writes the reason line (the banner's last line, the card's line above `Recovery: …`) from `last_error` at the moment the access point is raised or re-raised:
 
 | Screen text | Cause |
 |---|---|
@@ -208,7 +208,7 @@ From `DELETE /wifi`: `store_failed` (500) when `slate_store_wifi_clear()` fails.
 
 ### Log
 
-Tags `wifi`, `setup`, `setup.api`, `setup.dns`, `mdns`, and `main` for `main.c`.
+Tags `wifi`, `setup`, `setup.api`, `setup.dns`, `mdns`, and `slate` for `main.c`.
 
 The panel is in setup mode and why (WARN, one block per raise):
 
@@ -222,7 +222,7 @@ The panel is in setup mode and why (WARN, one block per raise):
   static address <a.b.c.d>/<prefix> via <gateway> — <state>
 ```
 
-Association failures (WARN, `wifi`): `attempt timed out — auth_timeout`, `attempt timed out — no_ip`, `disconnected, reason <n> — <code>`, `station lost, reason <n> — <code>`, `requesting the setup access point, reason <n>`, `credentials forgotten`. `main`: `network: down after <n> attempt(s), last_error <code>`.
+Association failures (WARN, `wifi`): `attempt timed out — auth_timeout`, `attempt timed out — no_ip`, `disconnected, reason <n> — <code>`, `station lost, reason <n> — <code>`, `requesting the setup access point, reason <n>`, `credentials forgotten`. `slate`: `network: down after <n> attempt(s), last_error <code>`.
 
 Static address (ERROR, `wifi`): `the static address did not prove out (<code>) — reverting to DHCP`, `the address is answered by <mac>`, `no interface to prove the static address on`, `applying the static address: <err> — falling back to DHCP`, `returning the station to DHCP: <err>`, `confirming the static address: <err>` (the address works; the next boot trials it again), `marking the static address failed: <err>` (the next attempt retries the same address). WARN: `DNS server <n>: <err>`.
 
@@ -234,9 +234,9 @@ Captive DNS (WARN, `setup.dns`): `cannot listen on 192.168.4.1:53 — errno <n>`
 
 Setup routes (`setup.api`): ERROR `storing credentials for "<ssid>": <err>`, `storing setup access point security: <err>`, `restoring setup access point security: <err>`, `storing web editor PIN: <err>`, `rotating the internal session credential: <err>`, `forgetting the credentials: <err>`. WARN `refused: <code>`.
 
-mDNS (WARN, `mdns`): `responder unavailable: <err>`, `claiming <name>.local: <err>`, `setting the instance name: <err>`, `advertising _http._tcp: <err>`. `main` ERROR: `mDNS degraded: <err> — the panel answers at its address only`.
+mDNS (WARN, `mdns`): `responder unavailable: <err>`, `claiming <name>.local: <err>`, `setting the instance name: <err>`, `advertising _http._tcp: <err>`. `slate` ERROR: `mDNS degraded: <err> — the panel answers at its address only`.
 
-Boot (`main`, ERROR): `setup access point unavailable: <err> — a panel that cannot join a network will need a cable`, `wifi degraded: <err> — continuing`.
+Boot (`slate`, ERROR): `setup access point unavailable: <err> — a panel that cannot join a network will need a cable`, `wifi degraded: <err> — continuing`.
 
 ## Tests
 

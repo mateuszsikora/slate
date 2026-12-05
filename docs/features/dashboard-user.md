@@ -88,7 +88,7 @@ When the editor publishes a dashboard, the screen is rebuilt at once; there is n
 
 A dashboard the panel refuses changes nothing on the screen: the previous dashboard stays, with all its tiles working. The editor shows why; what each reason means is in [validation errors](../CONFIGURATION.md#validation-errors).
 
-If the panel showed the new dashboard but could not save it, it keeps showing it until the next restart and then returns to the last dashboard it saved. The editor reports the failure.
+If the panel showed the new dashboard but could not save it, it keeps showing it until the editor's next edit session ends or the panel restarts, whichever comes first, and then returns to the last dashboard it saved. The editor reports the failure.
 
 ## Screens without a dashboard
 

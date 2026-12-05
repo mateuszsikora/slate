@@ -10,7 +10,7 @@ A panel with no stored network opens the setup network as soon as it starts. Its
 
 - `CONNECT THIS PANEL`
 - `1   Scan to join slate-<mac6>`, next to a QR code. Scanning it with a phone camera joins the setup network in one step.
-- `No Wi-Fi password is required.`, or `Password   <passphrase>` if a setup-network password has been set (see [Protect the editor and the setup network](#protect-the-editor-and-the-setup-network)).
+- `No Wi-Fi password is required.`, or `Password   <passphrase>` if a setup-network password has been set (see [Protect the editor and the setup network](#protect-the-editor-and-the-setup-network), including when the card and the network disagree).
 - `2   Open http://192.168.4.1`
 - `If your phone closes its setup window, type that address in a browser.`
 - a line saying why the panel is in setup (see [What the panel shows](#what-the-panel-shows)).
@@ -29,7 +29,7 @@ The setup page is titled with the panel's name and shows three steps: `1 · Join
 
 1. Under **Networks**, wait for the list. It shows the 2.4 GHz networks the panel saw when the setup network opened, strongest first, each name once, with a signal-strength icon and its security (`open`, `wep`, `wpa`, `wpa2`, `wpa3`, `enterprise` or `unknown`). Under the list, `Seen just now.` or `Seen <n> min ago.` says how old the list is.
 2. Tap your network. For a network that is not `open`, type its password in **Password** (up to 63 characters). Networks that need a username (`enterprise`) cannot be joined; the page has no field for one.
-3. If your network is not listed, press **Scan again**. The button reads `Scanning, a few seconds…` and the page says `The panel may pause this page while its radio scans.` If the panel is busy trying a stored network at that moment, the list it returns is the earlier one. For a hidden network, press **Enter a name manually** and type it in **Network name** (up to 32 characters) along with its password; a network typed by name always needs a password.
+3. If your network is not listed, press **Scan again**. The button reads `Scanning, a few seconds…` and the page says `The panel may pause this page while its radio scans.` If the panel is busy trying a stored network at that moment, the list it returns is the earlier one. For a hidden network, press **Enter a name manually** and type it in **Network name** (up to 32 characters) along with its password; a network typed by name needs a password unless it is the network already stored.
 4. Optionally open **Addressing**, **Web editor access** or **Recovery network security** (sections below).
 5. Press **Join network**. The button reads `Sending…`, and the page then says:
    - `Look at the panel.`
@@ -59,7 +59,7 @@ The next time you open the setup page, **Addressing** opens by itself with what 
 Both settings are sent with **Join network** and are optional. Leaving a field empty keeps the current setting.
 
 - **Web editor access** (open by default): **New administrator PIN** takes 4–12 digits. With a PIN, the editor asks for it every time it is opened; without one, anyone on your network can open the editor. **Do not require a PIN** removes an existing PIN. Setting or removing the PIN signs out any open editor. A forgotten PIN can only be cleared by a [factory reset](#factory-reset). What the PIN protects is described in the [README](../../README.md#administrator-access).
-- **Recovery network security**: the setup network is open by default. **New setup password** (8–63 characters) protects future setup sessions; the panel prints it on its screen next to the QR code, and the QR code carries it. **Make the setup network open next time** removes it. The setup network that is open right now does not change until it is next opened.
+- **Recovery network security**: the setup network is open by default. **New setup password** (8–63 characters) protects future setup sessions; the panel prints it on its screen next to the QR code, and the QR code carries it. **Make the setup network open next time** removes it. The setup network that is open right now does not change until it is next opened. The setup card can run ahead of it: if the join then fails and the panel's reason for being in setup changes (for example from `No network is configured.`), the card or banner is redrawn with the new setting, so it shows the new password and a QR code that carries it while the network is still open, or `No Wi-Fi password is required.` while the network still wants the old password. Join with the setting the network had when you joined it.
 
 A setup-network password can also be built into the firmware; see [setup, technical](setup-technical.md#configuration).
 
@@ -103,7 +103,7 @@ Either way the panel restarts with the setup card.
 
 ## What the panel shows
 
-The last line of the setup card or banner says why the panel is in setup. `<network>` is the network it was set up for.
+The last line of the banner, and the line above `Recovery: …` on the setup card, says why the panel is in setup. `<network>` is the network it was set up for.
 
 | On screen | Meaning | What to do |
 |---|---|---|

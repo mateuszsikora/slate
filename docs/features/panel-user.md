@@ -21,11 +21,11 @@ A clock in the system bar reads `--:--` until the panel has fetched the time, wh
 
 ### Using the test pattern
 
-While the test pattern is on screen it answers to touch, which makes it a quick check of a new or repaired touchscreen:
+While the test pattern is on screen it answers to touch, which makes it a quick check of a new or repaired touchscreen. Normally it is replaced a moment after the panel starts, so there is time for this only when it stays (see [When something is wrong](#when-something-is-wrong)):
 
 - Wherever you touch, a small cross follows your finger and stays where you lift it, and the text line shows the coordinates: `TOUCH  <x>,<y>  |  presses <n>  |  corners <c>/4  |  backlight on`.
 - Each corner square changes colour the first time you touch it. A corner that lights for the wrong touch, or never lights, means the touch layer and the display disagree.
-- Tapping `BACKLIGHT OFF` turns the backlight off. Any touch turns it back on, and so does the panel by itself after 5 seconds.
+- Tapping `BACKLIGHT OFF` turns the backlight off. The brightness schedule turns it back on within about a second, sooner if you touch the dark screen; the touch itself does not reach the pattern. A 5-second safety timer in the pattern would do the same if the schedule did not.
 
 ## Choose the time zone
 
@@ -67,7 +67,7 @@ How bright the panel can be depends on the board:
 - **A board as it ships** can only switch its backlight fully on or fully off. Every brightness above 0 % is full brightness; only 0 % is dark.
 - **A board with the backlight modification**, a wire soldered from a testpad to a free pin and a firmware built for it, dims to the percentage asked for. The modification and the build are in [backlight-dimming.md](../guides/backlight-dimming.md). A release update installs a firmware built without it, which turns a modified board back into an on-and-off one.
 
-When the screen is on, at what level, and when it goes dark is the brightness schedule's: [brightness-user.md](brightness-user.md). Two screens override it and keep the backlight fully on: the setup card, because its address has to stay readable, and the factory reset card.
+When the screen is on, at what level, and when it goes dark is the brightness schedule's: [brightness-user.md](brightness-user.md). Three screens override it and keep the backlight fully on: the setup card and the `NETWORK OFFLINE` banner, because their address has to stay readable, and the factory reset card.
 
 ## Hold the screen for 10 seconds: factory reset
 
@@ -89,7 +89,7 @@ The tile under your finger is not operated by the hold. It works on any screen, 
 
 ## Tell two panels apart
 
-**Identify panel** in the editor's device panel makes the screen flash in the theme's accent colour three times, for about a second, over whatever it is showing. The dashboard is not changed. If the panel cannot flash, the editor says `The panel could not start the identify flash.`
+**Identify panel** in the editor's device panel makes the screen flash in the default theme's accent colour three times, for about a second, over whatever it is showing. The dashboard is not changed. If the panel cannot flash, the editor says `The panel could not start the identify flash.`
 
 ## When something is wrong
 

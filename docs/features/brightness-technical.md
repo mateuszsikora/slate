@@ -55,7 +55,7 @@ What a level becomes on the hardware (on/off through the CH422G enable, or LEDC 
 
 ### Touch
 
-`slate_touch` calls `on_touch_press()` on the LVGL task once per physical press; a `true` return consumes the press through release, so it never reaches a tile. The observer:
+`slate_touch` calls `on_touch_press()` on the LVGL task once per press as it sees one, which can be more than once per physical touch: a failed controller read ends a press that was not consumed, and the next good sample starts a new one; a `true` return consumes the press through release, so it never reaches a tile. The observer:
 
 1. takes `s_lock` for up to 100 ms; if the policy is not ready or the lock is busy it consumes the press when the backlight is at 0 and does nothing else;
 2. computes the level the policy would resume to with `s_inactivity_blanked` cleared, and passes it with the dark flag, the blanked flag and `wake_on_touch` to `touch_decision()`:
@@ -71,7 +71,7 @@ What a level becomes on the hardware (on/off through the CH422G enable, or LEDC 
 3. on a wake or a scheduled-off press, clears `s_inactivity_blanked` and calls `apply_locked()`, logging the wake or its deferral;
 4. releases the lock and notifies the task.
 
-With `wake_on_touch` false, nothing in the policy clears `s_inactivity_blanked` except `slate_brightness_configure()` and setup mode, so the screen stays dark until a configuration is activated, setup details appear, or the panel reboots.
+With `wake_on_touch` false, a touch clears `s_inactivity_blanked` only while the resume level is 0 (the scheduled-off row), and otherwise only `slate_brightness_configure()` and setup mode clear it, so the screen stays dark until a configuration is activated, setup details appear, the panel reboots, or it is touched while the scheduled level is 0 and the schedule then moves above 0.
 
 ## Schema
 

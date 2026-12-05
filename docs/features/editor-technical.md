@@ -27,7 +27,7 @@ The stamp is the hash of the bundle the file was written from, not of the file, 
 3. `startSession(pin?)` calls `POST /session`, then `GET /status` with the returned token, and only then stores the token and sets `ready`. A 401 or 429 returns to `unlock` with a message; anything else sets `unreachable`. The token lives in React state only: never in storage or a URL.
 4. With `ready`, three effects start: a `DeviceSocket`, a `GET /status` poll every `STATUS_POLL_MS`, and one `GET /config` passed to `acceptDeviceConfig()`, which sets both `draft` and `persistedConfig` and clears `dirty`. A 404 from `GET /config` is `null`, which shows `Build your first page`.
 
-`lock()` sends mode `normal`, stops the socket and drops the token and every piece of draft state. `factoryReset()` does the same after `POST /factory_reset` and also drops `info`, ending in `unreachable`.
+`lock()` sends mode `normal`, stops the socket and drops the token and every piece of draft state. `factoryReset()`, after `POST /factory_reset`, stops the socket without sending mode `normal`, drops the same state and also `info`, and ends in `unreachable`.
 
 ### The WebSocket
 
@@ -47,7 +47,7 @@ The stamp is the hash of the bundle the file was written from, not of the file, 
 Every edit replaces `draft` immutably through `changeDraft()`, which sets `dirty`. The editor checks a draft locally only where a mistake would otherwise reach the panel as a confusing refusal; the panel validates every document it receives and its codes are the contract.
 
 - **Grid**: `editor/src/lib/editor.ts`. `tileFits()` refuses a tile outside the `GRID_COLUMNS` × `GRID_ROWS` (4 × 3) grid or overlapping another; `Workspace` refuses a move or resize that does not fit and places a new tile at `firstFreePosition()` when the requested cell does not fit. `COMPONENTS` lists each component's title, description, supported sizes and default size, and must agree with [the configuration reference](../CONFIGURATION.md#components). `nextTileId()` returns `<type>-<n>`, unique across all pages. `withSize()` turns a scene resized to four columns into `bindings` with at least two entries and collapses `bindings` back to `binding` for any other size. A new tile binds to the first listed provider, or `direct`, with an empty resource.
-- **System bar**: `editor/src/lib/bar.ts`. `barErrors()` phrases the panel's bar rules (`BAR_SLOT_COUNT` of 12, `BAR_BOUND_MIN_SPAN` of 2 for `sensor`, `light` and `cover` items, no `scene`) for `BarEditor` to list. It does not block publishing. `retype()` keeps geometry when an item changes type, drops the fields the new type has no meaning for, and clamps a newly bound item to two slots inside the bar, NaN included. This is [invariant 9](../invariants.md). `firstFreeSlot()` finds space for `Add item`.
+- **System bar**: `editor/src/lib/bar.ts`. `barErrors()` phrases the panel's bar rules (`BAR_SLOT_COUNT` of 12, `BAR_BOUND_MIN_SPAN` of 2 for `sensor`, `light` and `cover` items, no `scene`) for `BarEditor` to list. It does not block publishing. `retype()` keeps geometry when an item changes type, drops the fields the new type has no meaning for, and gives a newly bound item a span of at least two slots (a wider one is kept, up to 12) and a slot that keeps it inside the bar; a non-integer span or slot, NaN included, becomes 2 or 0 first. This is [invariant 9](../invariants.md). `firstFreeSlot()` finds space for `Add item`.
 - **Settings**: `editor/src/lib/settings.ts`. `withTimezone()` replaces or deletes `settings.timezone` and copies every other key of `settings` unchanged ([invariant 7](../invariants.md)); `SettingsDialog` offers exactly `TIMEZONES` ([invariant 6](../invariants.md)).
 - **Pages**: `createDashboard()` starts `{schema: 1, theme: <first of info.themes, else midnight>, home_page: "home"}` with one page `home`; `addPage()` adds `page-<n>`; `Workspace` refuses to delete the last page.
 - **Resources**: `ResourcePicker` (`editor/src/ui/ResourcePicker.tsx`) serves both the inspector and bound bar items. It loads `DeviceClient.resources(provider)` whenever the provider changes, filters by the component kinds the consumer can render, by area and by a search string, and shows at most 80 results. For `tuya` it polls again after 0.5, 1, 2 and 4 s while the catalog is `loading` or `empty`. For `ha`, `resources()` goes through the staged catalog in `lib/ha.ts`; for every other provider it reads `GET /resources?provider=<id>` through `normalizeResourceCatalog()`, which treats a missing `catalog_state` as `ready` and throws `malformed_catalog` for anything else that is not one of the four states ([invariant 12](../invariants.md)).
@@ -177,7 +177,7 @@ Session and connection, from `App.tsx`, `Unlock.tsx`, `Unreachable.tsx`, `TopBar
 | `That PIN is not correct.` | `POST /session` answered 401 |
 | `Too many attempts. Wait 30 seconds and try again.` | `POST /session` answered 429 |
 | `The session ended. Enter the administrator PIN again.` | the socket got `auth_invalid` on a PIN-protected panel |
-| `The panel is not answering` | `GET /info` failed, `POST /session` failed with anything but 401 or 429, or a factory reset completed |
+| `The panel is not answering` | `GET /info` failed, `POST /session` or the `GET /status` after it failed with anything but 401 or 429, or a factory reset completed |
 | `Found it — moving over` | the panel answered at its mDNS name; the page is moving |
 | `Connecting`, `Connected`, `Offline`, `Session ended` | the connection indicator's tooltip for each `ConnectionState` |
 | `Waiting for the panel…` | the log is empty and the socket is not `online` |
@@ -187,8 +187,8 @@ Preview and publish, from `previewError()` and the preview effect in `App.tsx`:
 | Message | Cause |
 |---|---|
 | `Preview is paused. Enter preview mode to update the panel.` | the draft is dirty and the mode is `normal` |
-| `The panel is offline; the draft remains in this browser.` | edit mode, but the socket is not `online` |
-| `Connection lost; the draft remains in this browser.` | the socket left `online` with a dirty draft |
+| `The panel is offline; the draft remains in this browser.` | edit mode, but the socket is not `online`. Does not occur: `onState` forces mode `normal` whenever the socket leaves `online`, and `TopBar` disables the mode toggle until it is `online` again |
+| `Connection lost; the draft remains in this browser.` | the socket left `online` with a dirty draft. Set by `onState`, then replaced at once by `Preview is paused. Enter preview mode to update the panel.` when the preview effect reruns with mode `normal` |
 | `The draft is not valid yet (<code>).` | `invalid_config` with a `config_errors` entry; its first code |
 | `Tile <id> is not valid yet (<code>).`, `Tile <id> is not valid yet.` | `invalid_config` with only `tile_errors` |
 | `Enter preview mode before sending live changes.` | `edit_mode_required` |
@@ -196,7 +196,7 @@ Preview and publish, from `previewError()` and the preview effect in `App.tsx`:
 | `The panel rejected the preview (<code>).` | any other `ApiError`, publish included |
 | `The panel could not apply the preview.` | an error that is not an `ApiError` |
 
-Grid and bar, from `Workspace.tsx` and `lib/bar.ts`: `That size or position overlaps another tile or leaves the grid.` (`tileFits()` refused a move or resize), `There is no <w>×<h> space left.` (`firstFreePosition()` found none), `A dashboard must keep at least one page.`, and the seven `barErrors()` sentences listed in [editor-user.md](editor-user.md#edit-the-system-bar).
+Grid and bar, from `Workspace.tsx` and `lib/bar.ts`: `That size or position overlaps another tile or leaves the grid.` (`tileFits()` refused a move or resize), `There is no <w>×<h> space left.` (`firstFreePosition()` found none), `A dashboard must keep at least one page` (the disabled `Delete page` button's tooltip), and the seven `barErrors()` sentences listed in [editor-user.md](editor-user.md#edit-the-system-bar).
 
 Import and publish of a file, from `ConfigTransfer.tsx`. The summary is `Import failed. The running configuration was not changed.` for a refused file or validation and `Publishing did not complete cleanly. Check the panel before retrying.` for a refused publish, followed by one or more of:
 

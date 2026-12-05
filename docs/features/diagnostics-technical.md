@@ -87,7 +87,7 @@ Set in `firmware/sdkconfig.defaults`, read by ESP-IDF's `espcoredump` component:
 | `CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH` | `y` | a panic writes the dump to the `coredump` partition |
 | `CONFIG_ESP_COREDUMP_DATA_FORMAT_ELF` | `y` | the format `esp-coredump` symbolicates and the summary reads |
 | `CONFIG_ESP_COREDUMP_CHECK_BOOT` | `n` | `dump_status()` does the check once instead |
-| `CONFIG_ESP_COREDUMP_CAPTURE_DRAM` | `n` (ESP-IDF default) | keeps globals, the heap and the token out of the dump, and the dump inside 128 KB |
+| `CONFIG_ESP_COREDUMP_CAPTURE_DRAM` | `n` (ESP-IDF default) | keeps globals and the heap out of the dump, and the dump inside 128 KB. Stacks are still in it, and a handler that checks a request holds a copy of the token on its stack (`slate_store_device_token_copy()` in `slate_api.c`, `slate_ws.c`), so a dump taken during one carries the token; that is why the route needs the token ([`slate_coredump_init()`](../../firmware/components/slate_coredump/slate_coredump.c)) |
 | `CONFIG_ESP_COREDUMP_CHECKSUM_CRC32` | ESP-IDF default | needs less stack inside the panic handler than SHA-256 |
 
 `slate_coredump.c` stops the build with `#error "slate_coredump needs CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH and CONFIG_ESP_COREDUMP_DATA_FORMAT_ELF"` when either of the first two is off. It fires in practice on a working tree whose `firmware/sdkconfig` predates those lines, since ESP-IDF reads `sdkconfig.defaults` only when no `sdkconfig` exists: delete `firmware/sdkconfig` and reconfigure.

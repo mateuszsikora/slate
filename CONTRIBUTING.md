@@ -151,9 +151,9 @@ React/TypeScript conventions for the editor.
 
 The [pull request template](.github/PULL_REQUEST_TEMPLATE.md) asks for what
 changed and why, how it was verified, its documentation, and what is left open.
-"Nothing" is a fine answer to the last one; a blank second one is not. The title follows the commit
-format, and for a one-commit pull request it is that commit's subject. Write the
-body without line breaks inside a paragraph; GitHub wraps it.
+"Nothing" is a fine answer to the last one; a blank second one is not. The title
+follows the commit format, and for a one-commit pull request it is that commit's
+subject. Write the body without line breaks inside a paragraph; GitHub wraps it.
 
 **A change that alters behaviour updates its documentation in the same pull
 request,** and removing behaviour removes its documentation. The table in

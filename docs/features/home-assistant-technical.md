@@ -27,7 +27,7 @@ All transport work runs on `manager_task`, which serializes `manager_command_t` 
 | Command | Posted by | What the manager does |
 |---|---|---|
 | `CMD_WIFI_UP` | `wifi_event` | Starts the connection if there is none and it is not blocked; otherwise resets the backoff to 1 s |
-| `CMD_WIFI_DOWN` | `wifi_event` | Marks the connection unauthenticated, fails a pending catalog stage and pending actions (`wifi_disconnected`), sets `offline` unless the token was rejected |
+| `CMD_WIFI_DOWN` | `wifi_event` | Marks the connection unauthenticated, fails a pending catalog stage and pending actions (`wifi_disconnected`), sets `offline` when a token is stored and was not rejected |
 | `CMD_RELOAD` | `configure_task`, `disconnect_handler` | Fails pending actions (`credentials_reloaded`), destroys the connection, clears the block, starts again with the stored credentials, or sets `unconfigured`/`offline` without Wi-Fi |
 | `CMD_AUTH_OK` | WebSocket handler | Marks the connection authenticated and calls `connection_resubscribe()` |
 | `CMD_AUTH_INVALID` | WebSocket handler | Blocks the connection, fails pending actions (`authentication_rejected`), destroys it, sets `error` |
@@ -113,7 +113,7 @@ A correlation lives `ACTION_CORRELATION_US` (3.5 s), half a second longer than t
 
 `configure_handler()` (`POST /ha`) reads a body shorter than `BODY_MAX` (736 B), checks `url` and `token` (present, URL shorter than `SLATE_HA_URL_MAX_LEN` = 128, token shorter than `SLATE_HA_TOKEN_MAX_LEN` = 512, URL accepted by `websocket_uri()`: scheme `http` or `https`, a host, no user info, query or fragment, no port 0, no control characters or spaces), wipes the body and the parsed strings, and hands a `configure_job_t` to `configure_task` through `httpd_req_async_handler_begin()`, so the HTTP server task does not wait on Home Assistant.
 
-`configure_task` runs `test_credentials()`: a separate client (task `ha_test_ws`, auto-reconnect off, 8 s network timeout) that waits up to `CONNECT_TEST_TIMEOUT_MS` (12 s) for `auth_ok`, `auth_invalid`, a transport failure or a protocol fault (a redirect, a malformed or oversized reply). Only `auth_ok` stores the pair with `slate_store_ha_set()` (one NVS commit) and posts `CMD_RELOAD`, waiting on a task notification until the manager has restarted the connection; then it answers `204`. The live connection and stored credentials are untouched by every other outcome.
+`configure_task` runs `test_credentials()`: a separate client (task `ha_test_ws`, auto-reconnect off, 8 s network timeout) that waits up to `CONNECT_TEST_TIMEOUT_MS` (12 s) for `auth_ok`, `auth_invalid`, a transport failure or a protocol fault (a redirect, or a frame `message_append()` refuses as malformed or oversized). A reply that is not JSON or has no `type` ends nothing: the test runs on to the 12 s limit. Only `auth_ok` stores the pair with `slate_store_ha_set()` (one NVS commit) and posts `CMD_RELOAD`, waiting on a task notification until the manager has restarted the connection; then it answers `204`. The live connection and stored credentials are untouched by every other outcome.
 
 `disconnect_handler()` (`DELETE /ha`) calls `slate_store_ha_clear()` and posts `CMD_RELOAD`, which ends at `unconfigured`. `configuration_handler()` (`GET /ha`) returns whether a token is stored and the URL, never the token.
 
@@ -164,7 +164,7 @@ Build flag: `-DSLATE_HA_SELFTEST=1` compiles the self-tests below and runs them 
 | `GET /ha/discover` | `503 discovery_unavailable` | The mDNS responder is not running, or the query failed |
 | `POST /ha/catalog` | `400 catalog_stage_invalid` | `stage` is not `entities`, `devices`, `areas` or `states` |
 | `POST /ha/catalog` | `409 provider_unavailable` | Not authenticated to Home Assistant (unconfigured, offline, rejected) |
-| `POST /ha/catalog` | `409 catalog_busy` | Another stage is in flight and younger than 30 s |
+| `POST /ha/catalog` | `409 catalog_busy` | Another stage started less than 30 s ago and is in flight, or its `READY` or `FAILED` result has not yet been read by `GET /ha/catalog` |
 | `POST /ha/catalog` | `503 ha_busy` | Manager queue full |
 | `GET /ha/catalog` | `400 catalog_request_required` | No numeric `request` |
 | `GET /ha/catalog` | `404 catalog_request_not_found` | Not the current request: already read, reset or never issued |
@@ -185,7 +185,7 @@ The Integrations dialog (`editor/src/ui/IntegrationsDialog.tsx`, `haError()`) ma
 | `unconfigured` | No token stored | `POST /ha` |
 | `connecting` | Connection attempt under way | `auth_ok` (`online`) or a failure |
 | `online` | Authenticated and subscribed, or authenticated with nothing bound | |
-| `offline` | Wi-Fi down, socket closed, or the client could not be created or started | The next successful connection |
+| `offline` | A token is stored but no connection has started yet (boot, or a reload without Wi-Fi); Wi-Fi down; socket closed; the client could not be created or started; the `subscribe_entities` frame could not be sent | The next successful connection |
 | `error` | Token rejected; redirect refused; malformed or oversized frame; JSON that does not parse or has no `type`; a malformed entity diff; subscription refused; the subscription could not be prepared or queued | Rejection and redirect: new credentials or a reboot. The others: the next resubscription, which a configuration rebuild or a reconnect triggers |
 
 After a refused redirect followed by a Wi-Fi loss the status reads `offline` but the panel does not reconnect until credentials are re-entered or it reboots, because the block is not tied to the status.
@@ -210,7 +210,7 @@ Firmware: `SLATE_HA_SELFTEST` runs `slate_ha_selftest()`, which also calls `slat
 
 - `slate_ha.c`: URL conversion and its refusals (scheme, fragment, bad or zero port, user info); reassembly across TCP chunks and continuation frames; command id bounds and the raw top-level id scan; the catalog relay accepting only its four stages; the resubscription health check; the backoff sequence and ceiling.
 - `slate_ha_entities.c`: binding, reordering without resubscription, duplicate refusal; expansion of added, changed and removed entities; light, cover, sensor, scene and `binary_sensor` mapping; every `binary_sensor` phrasing both ways and the fallback, written out rather than read from the table; every category reachable from a `device_class` and back; `unknown` and `unavailable` contacts going unavailable with their last word; categories surviving a resubscription and a removal; a malformed diff refused.
-- `slate_ha_actions.c`: request validation per provider, domain, action and value range; the `call_service` frame for every mapped action; `set_position` refused; the failure taxonomy including the read-only `Unauthorized`; correlation by generation, expiry and the 256-entry bound.
+- `slate_ha_actions.c`: request validation per provider, domain, action and value range; the `call_service` frame for every mapped action (`set_power` only with `false`); `set_position` refused; the failure taxonomy including the read-only `Unauthorized`; correlation by generation, expiry and the 256-entry bound.
 
 Not covered by any test: the live connection (authentication, redirect refusal, reconnect and backoff timing against a real Home Assistant, Wi-Fi events), the HTTP handlers of all six routes, the catalog relay's state machine (single slot, 30 s expiry, stale responses), mDNS discovery, the 512 KB limit, and the editor's catalog client in `api.ts` (polling, stage fallback, cache). The firmware and editor availability rules are each tested on their own side; nothing checks that they agree.
 

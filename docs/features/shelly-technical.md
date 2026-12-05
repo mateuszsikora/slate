@@ -70,7 +70,7 @@ No snapshot carries a `name` or an `area`.
 |---|---|
 | `SLATE_SHELLY_PROVIDER_ID` | `"shelly"`, the provider id in a binding |
 | `esp_err_t slate_shelly_init(void)` | registers the provider with the store and the action bus; call after `slate_state_init()` and `slate_action_init()`. `ESP_ERR_INVALID_STATE` on a second call, otherwise the first registration error or `ESP_OK` |
-| `esp_err_t slate_shelly_start(void)` | starts the task and attaches to Wi-Fi; call after `slate_wifi_init()`. `ESP_ERR_INVALID_STATE` before init or when already started, `ESP_ERR_NO_MEM` when an allocation or the task fails |
+| `esp_err_t slate_shelly_start(void)` | starts the task and attaches to Wi-Fi; call after `slate_wifi_init()`. `ESP_ERR_INVALID_STATE` before init or when already started, `ESP_ERR_NO_MEM` when an allocation or the task fails, or the error from registering the Wi-Fi event handler |
 | `esp_err_t slate_shelly_selftest(void)` | only with `SLATE_SHELLY_SELFTEST`; see [Tests](#tests) |
 
 The provider exposes no route on the panel. Its callbacks are `subscribe()` (`slate_state_provider_t`) and `dispatch()` (`slate_action_provider_t`). `dispatch()` returns `ESP_ERR_INVALID_STATE` when the task never started, `ESP_ERR_INVALID_ARG` for any other action or a `set_power` without a boolean, and `ESP_ERR_NO_MEM` when the queue is full; any of these fails the action at once.

@@ -76,8 +76,10 @@ takes a body uses for the body itself are `empty_body`, `truncated` (the body
 stopped before its stated length), `invalid_json`, `too_large` (413) and
 `out_of_memory` (500). Not every endpoint tells them all apart:
 `POST /integration-keys` answers an empty or cut-short body with
-`invalid_json`, and `PUT /config`, `POST /config/validate` and `POST /mode`
-answer a cut-short one with `invalid_json`.
+`invalid_json`; `PUT /config`, `POST /config/validate` and `POST /mode`
+answer a cut-short one with `invalid_json`; and `POST /session`, with a PIN
+set, answers an empty, oversized or unparsable body with `401 invalid_pin`,
+which counts toward `429 try_later` like a wrong PIN.
 
 ## Endpoints
 

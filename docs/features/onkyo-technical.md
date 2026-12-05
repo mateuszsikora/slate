@@ -83,7 +83,7 @@ A frame is `ISCP`, a 4-byte big-endian header size, a 4-byte big-endian data siz
 |---|---|
 | `SLATE_ONKYO_PROVIDER_ID` | `"onkyo"` |
 | `esp_err_t slate_onkyo_init(void)` | registers the provider; call after `slate_state_init()` and `slate_action_init()`. `ESP_ERR_INVALID_STATE` on a second call, otherwise the first registration error or `ESP_OK` |
-| `esp_err_t slate_onkyo_start(void)` | starts the task and attaches to Wi-Fi; call after `slate_wifi_init()`. `ESP_ERR_INVALID_STATE` before init or when already started, `ESP_ERR_NO_MEM` when the queue or the task cannot be created |
+| `esp_err_t slate_onkyo_start(void)` | starts the task and attaches to Wi-Fi; call after `slate_wifi_init()`. `ESP_ERR_INVALID_STATE` before init or when already started, `ESP_ERR_NO_MEM` when the queue or the task cannot be created, or the error from registering the Wi-Fi event handler |
 | `esp_err_t slate_onkyo_selftest(void)` | only with `SLATE_ONKYO_SELFTEST`; see [Tests](#tests) |
 
 The provider exposes no route on the panel. `dispatch()` accepts `toggle`, `activate`, `set_power` with a boolean and `set_brightness` with a number; it returns `ESP_ERR_INVALID_STATE` when the task never started, `ESP_ERR_INVALID_ARG` for anything else, and `ESP_ERR_NO_MEM` when the queue is full. Each receiver uses one TCP connection to port 60128 and one socket from lwIP's pool (`CONFIG_LWIP_MAX_SOCKETS`, 20 in `firmware/sdkconfig.defaults`, shared with the rest of the firmware).

@@ -23,7 +23,7 @@ The UI runtime turns the dashboard's bindings into an array of `slate_binding_t`
 1. **Validate everything before allocating.** Every provider id must be 1 to 15 bytes, every resource id 1 to 63 bytes, every kind one of the four. Ids are refused, never truncated. Two bindings naming the same pair with different kinds are refused. Duplicates with the same kind are collapsed, and more than `SLATE_STATE_MAX_RESOURCES` (256) distinct pairs are refused; a longer list whose duplicates collapse under the cap is accepted. Any refusal returns before anything is allocated, so the active set stays as it was ([invariant 5](../invariants.md)).
 2. **Allocate one table** of exactly the distinct pairs, in PSRAM, with internal RAM as the fallback. There is one entry per provider and resource pair however many tiles bind it ([invariant 4](../invariants.md)).
 3. **Fill it and carry values across.** For a pair that was bound before with the same kind, the new entry takes the old one's name, area, capabilities, state, timestamp, `available`, mismatch record and undelivered-change flag. The flag is carried because the replacement tree was drawn from values read just before the swap, and a snapshot that landed in between has to reach it. A pair whose kind changed starts empty.
-4. **Swap and free** the old table under the lock.
+4. **Swap** the tables under the lock (the fill above runs under it too), then free the old table after releasing it.
 5. **Hand each provider its subset.** For every registered provider with a `subscribe` callback, the store collects that provider's resource ids and calls `subscribe(ctx, resources, count)` outside the lock, on the binding task. Every provider is called on every successful bind, including with `count == 0`, which means unsubscribe from everything. `resources` is NULL when the whole set is empty, so read `count` first. The strings belong to the store and are valid only during the call. A non-`ESP_OK` return is logged and does not fail the rebuild.
 6. **Wake the UI** if a carried entry had an undelivered change.
 
@@ -79,7 +79,7 @@ The overlay then ends in one of these ways:
 
 | Event | Effect |
 |---|---|
-| an accepted snapshot for the pair from the same provider | the overlay is removed whether the snapshot matches the optimistic value or not; a disagreeing real update wins at once. Scene activations ignore snapshots |
+| an accepted snapshot for the pair from the same provider | a `pending` overlay is removed whether the snapshot matches the optimistic value or not (a `success` or `error` overlay stays until its own timer); a disagreeing real update wins at once. Scene activations ignore snapshots |
 | `slate_action_result(provider, id, true, NULL)` | delivery acknowledged; a stateful action stays `pending` until a snapshot or the deadline. A scene `activate` turns `success` for 0.5 s |
 | `slate_action_result(provider, id, false, error)` | `error` for 1.5 s, then removed |
 | no snapshot within 3 s | `error` for 1.5 s, then removed |
@@ -153,7 +153,7 @@ In return the core guarantees:
 | Function | Caller | Notes |
 |---|---|---|
 | `slate_state_init()` | `app_main` | idempotent |
-| `slate_state_provider_register(const slate_state_provider_t *)` | provider init | `ESP_ERR_INVALID_ARG` bad id, `ESP_ERR_INVALID_STATE` duplicate id or store not initialized, `ESP_ERR_NO_MEM` table full |
+| `slate_state_provider_register(const slate_state_provider_t *)` | provider init | `ESP_ERR_INVALID_ARG` bad id (checked first, so it is returned even before `slate_state_init()`), `ESP_ERR_INVALID_STATE` store not initialized or duplicate id, `ESP_ERR_NO_MEM` table full |
 | `slate_state_provider_set_status(id, status)`, `slate_state_provider_set_status_reason(id, status, reason)` | provider, any task | `ESP_ERR_NOT_FOUND` for an unregistered id; `ESP_ERR_INVALID_ARG` for a bad status or reason |
 | `slate_state_provider_status(id)`, `slate_state_provider_count()`, `slate_state_provider_at(i, out)` | `slate_api`, `slate_ws` | `resource_count` counts bound entries of that provider |
 | `slate_state_bind(bindings, count)` | `slate_ui`, LVGL task only | see [Bindings and rebuilds](#bindings-and-rebuilds) |
@@ -210,16 +210,16 @@ The build flags `SLATE_STATE_SELFTEST` and `SLATE_ACTION_SELFTEST` compile in th
 | `400 key_id_invalid` | `DELETE` | `id` shorter than 8 characters, empty included |
 | `404 key_not_found` | `DELETE` | no key with that id |
 
-**Log lines.** Tags are `slate_state`, `slate_action` and `main`.
+**Log lines.** Tags are `slate_state`, `slate_action` and `slate` (`main.c`).
 
 The store could not start, so every binding and publish fails with `ESP_ERR_INVALID_STATE`:
 
 - `E slate_state: no memory for the store lock`
-- `E main: state store degraded: <err> — continuing`
+- `E slate: state store degraded: <err> — continuing`
 
 The bus could not start, so every action is refused with `ESP_ERR_INVALID_STATE` and the providers' action registrations fail (most providers then log `semantic action dispatch unavailable: <err>` under their own tag):
 
-- `E main: action bus degraded: <err> — continuing`
+- `E slate: action bus degraded: <err> — continuing`
 
 A rebuild was refused, the previous binding set stays active and the caller must not activate its tree:
 
@@ -241,7 +241,7 @@ An action did not complete; the tile reverts and shows its error for 1.5 s:
 
 The key routes could not be registered:
 
-- `E main: integration management unavailable: <err> — continuing`
+- `E slate: integration management unavailable: <err> — continuing`
 
 Confirmations, supersessions and ignored late or duplicate results are logged at debug level only.
 

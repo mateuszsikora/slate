@@ -182,8 +182,8 @@ factory-reset gesture; there is no irreplaceable recovery token to preserve.
 
 The editor is served by the panel itself at `http://<address>/`: drag components
 onto the grid, bind each to a resource its provider offers, and publish. After
-you select **Preview**, the panel shows each change from RAM; until then the
-editor reads `Preview is paused. Enter preview mode to update the panel.` The
+you select **Preview**, the panel shows each change from RAM; until then, once
+there is a change, the editor reads `Preview is paused. Enter preview mode to update the panel.` The
 publish button is what writes flash. Export and import are a plain JSON file, which is how a
 layout survives a reflash or moves to a second panel.
 

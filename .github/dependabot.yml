@@ -52,9 +52,9 @@ updates:
   # document to change but never reads the version in it, and "bump the editor
   # group with 5 updates" is not a title that tells anybody to look. "bump the
   # react group" is. Their own group carries no update-types on purpose —
-  # react-dom declares `peerDependencies: {react: ^19.3.1}`, so a React major has
-  # to move both in one commit or move neither, and the group is a pull request
-  # about React either way.
+  # react-dom declares a peer range on its own React version, so a React major
+  # has to move both in one commit or move neither, and the group is a pull
+  # request about React either way.
   #
   # Everything else in the tree is a build tool or a type definition and appears
   # in no notice. Except scheduler, which is in that same heading — it is

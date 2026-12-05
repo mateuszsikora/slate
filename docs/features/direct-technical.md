@@ -190,10 +190,11 @@ A healthy boot logs `I direct: provider ready: POST /api/v1/direct/state`.
 
 - `publish.sh`: `set SLATE_API_KEY to a named External API key` (exit 2), the usage text (exit 2), `no snapshot at <path>` (exit 1), `HTTP <code> <body>` (exit 1 unless 202), and `curl`'s own exit status with no output when the panel cannot be reached.
 - `agent.py`: `set SLATE_API_KEY to a named External API key` (exit 2). `the panel rejected the token` on `auth_invalid` (exit 1). `panel refused: <code>` on an `error` frame, which ends the run (exit 1) only for `provider_busy`. `panel closed the connection (<code>)` on a close frame, and a `ConnectionError` message such as `the panel closed the connection` or `the panel sent a masked frame` (exit 1). `  publish refused: HTTP <code> <body>` when the confirming publication is refused, after which it keeps running.
-- `agent.py` crashes with a traceback in three cases, because only `ConnectionError` and `KeyboardInterrupt` are caught, and only inside the receive loop:
-  - 30 s without a frame raises `TimeoutError: timed out`. With an External API key this happens 30 s after the last action, because such a session receives no heartbeat.
+- `agent.py` crashes with a traceback in four cases, because only `ConnectionError` and `KeyboardInterrupt` are caught, and only inside the receive loop:
+  - 30 s without a frame raises `TimeoutError: timed out` (`socket.timeout: timed out` on Python 3.9 and older). With an External API key this happens 30 s after the last action, because such a session receives no heartbeat.
   - A failure to connect, or a refused upgrade (`upgrade refused: …`), happens in the `WebSocket` constructor, outside the loop.
   - A publication that cannot reach the panel raises `urllib.error.URLError`.
+  - Ctrl-C while it is still connecting raises `KeyboardInterrupt`.
 
 ## Tests
 
@@ -208,7 +209,7 @@ A healthy boot logs `I direct: provider ready: POST /api/v1/direct/state`.
   - `slate_direct_dispatch` refusing an empty resource and an invalid value type;
   - the demonstration timer being created.
 
-  The self-test leaves the fixture bound: `living-room` as a published light and `hall-temperature` as an unpublished sensor. Every later consumer attach schedules one `set_power` `false` action on `living-room` 2 s afterwards, so `agent.py` can be exercised against a panel with no dashboard. CI compiles this self-test in the development variant's "Compile hardware self-tests" step (`.github/workflows/ci.yml`), but does not run it. How to build and run one is in [the testing guide](../guides/testing.md#firmware-self-tests).
+  The self-test binds a fixture, `living-room` as a published light and `hall-temperature` as an unpublished sensor, and arms one `set_power` `false` action on `living-room` that every later consumer attach schedules 2 s afterwards. The fixture does not outlive boot: `app_main` starts the UI right after the API, and `slate_ui_init()` replaces the whole binding set with the stored configuration's, or clears it when there is none. To exercise `agent.py` or `publish.sh`, bind the resources through a published dashboard. CI compiles this self-test in the development variant's "Compile hardware self-tests" step (`.github/workflows/ci.yml`), but does not run it. How to build and run one is in [the testing guide](../guides/testing.md#firmware-self-tests).
 - **Elsewhere:** the store's three refusals, the presentation rules and invariant 4 are exercised by the `slate_state` self-test against fixture providers. The bus behaviour that `direct` relies on is enforced by `slate_action`'s self-test against a fixture adapter: [invariant 1](../invariants.md) (a refused capability never reaches the adapter), [invariant 2](../invariants.md) (a provider disconnect reverts pending actions at once, which `consumer_changed` and `network_changed` trigger through `slate_action_provider_unavailable`) and [invariant 3](../invariants.md) (late and duplicate results change nothing). The one-entry-per-pair rule of [invariant 4](../invariants.md) is the one that bounds what a LAN publisher can allocate.
 - **Not covered by any test:**
   - `state_handler`, `read_body` and `parse_snapshot`;
@@ -217,7 +218,6 @@ A healthy boot logs `I direct: provider ready: POST /api/v1/direct/state`.
   - building and delivering the `action` frame, and routing `action_result`;
   - the consumer-survives-a-station-drop case above.
 
-  The header comment on `slate_direct_selftest()` says it drives the loopback HTTP route, the refusals, `provider_busy` and both `action_result` directions. The code does not do this.
 
 ## See also
 

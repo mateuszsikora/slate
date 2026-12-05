@@ -16,7 +16,7 @@ The panel signs in to Home Assistant with a long-lived access token, which carri
 
 1. Open the editor and click **Integrations** in the top bar. The **Home Assistant** card is the first one.
 2. Wait while the card reads `Looking for Home Assistant on this network…`.
-   - If the panel finds instances, they are listed under `Discovered on this network`; click one to fill in its URL. A single instance fills the URL field by itself.
+   - If the panel finds instances, they are listed under `Discovered on this network`; click one to fill in its URL. A single instance fills the URL field by itself if the field is empty.
    - If none is found, the card reads `No instance was discovered. Enter its local URL manually.` This is normal when the panel and Home Assistant are on different network segments, or when Home Assistant does not advertise an internal URL.
 3. In **Home Assistant URL**, enter the address you open Home Assistant at, for example `http://homeassistant.local:8123`:
    - It starts with `http://` or `https://`, and is at most 127 characters.
@@ -76,7 +76,7 @@ Testing a URL and token can end with:
 - `The panel could not reach Home Assistant at this URL.`: nothing answered at that address within the time allowed, the TLS certificate was not trusted, or the address redirected elsewhere.
 - `Enter an http:// or https:// Home Assistant URL.`: the URL is not one the panel accepts (see step 3 above).
 - `The panel stopped answering while testing the connection.`: the editor waited 20 seconds without a reply from the panel.
-- `Home Assistant could not be configured (<code>).`: anything else, with the panel's error code, for example `ha_busy` when the panel is already testing other credentials, or `store_failed` when it could not save them.
+- `Home Assistant could not be configured (<code>).`: anything else, with the panel's error code, for example `ha_busy` when the panel is testing one set of credentials and two more are already waiting, or `store_failed` when it could not save them. A second request sent while one is being tested waits its turn; if the test ahead of it runs to its 12-second limit, the two together pass the editor's 20 seconds and the second ends with `The panel stopped answering while testing the connection.`
 
 Other messages on the card:
 
@@ -89,7 +89,7 @@ The picker can show:
 
 - `The Home Assistant catalog is unavailable (provider_unavailable).`: the panel is not connected to Home Assistant right now, or has never been. Connect it under **Integrations**, or wait for it to reconnect.
 - `The Home Assistant catalog is unavailable (catalog_timeout).`: Home Assistant did not deliver the entity list within 30 seconds.
-- `The Home Assistant catalog is unavailable (catalog_busy).`: another editor window is loading the list from the same panel. Click **Retry** in a moment.
+- `The Home Assistant catalog is unavailable (catalog_busy).`: another editor window is loading the list from the same panel, or loaded it less than 30 seconds ago and has not collected it. Click **Retry** in a moment.
 - `The Home Assistant catalog is unavailable (<code>).` with another code, such as `ha_catalog_failed` or `ha_unavailable`: Home Assistant refused the request or the connection dropped while it was running.
 - `The panel did not answer. Resource IDs can still be entered manually.`
 - `No supported Home Assistant resources were found.`: Home Assistant has no entity in the five domains above.

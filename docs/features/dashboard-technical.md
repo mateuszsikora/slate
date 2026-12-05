@@ -218,7 +218,7 @@ With a station address the card adds `Open http://<ip>`, `Scan to open the edito
 | `invalid_config` | `SLATE_CONFIG_PARSE_INVALID_CONFIG`; the body is `slate_config_report_json()` |
 | `out_of_memory` (from `PUT`) | `slate_ui_rebuild()` returned `ESP_ERR_NO_MEM` |
 | `apply_failed` | any other `slate_ui_rebuild()` error: display not ready, queue full for 1 s, `slate_state_bind()` refused |
-| `store_failed` | `slate_store_config_write()` failed after the rebuild; the new dashboard is on screen but RAM-only until reboot. From `GET`, `slate_store_config_read()` failed with an error other than not-found or out-of-memory |
+| `store_failed` | `slate_store_config_write()` failed after the rebuild; the new dashboard is on screen but RAM-only, kept as the transient document, so the `config_mode` task replaces it with the stored one the next time edit mode ends, or a reboot does. From `GET`, `slate_store_config_read()` failed with an error other than not-found or out-of-memory |
 
 **In the log**, the WARN and ERROR lines an operator acts on, by cause:
 
@@ -242,7 +242,7 @@ There are no host tests for these components; everything below runs on a panel.
 - **`SLATE_STATE_SELFTEST`** (`firmware/components/slate_state/slate_state.c`), compiled by CI, holds the store's half of the 256-distinct-pairs agreement with `remember_binding()`.
 - **`SLATE_STORE_SELFTEST`** (`store_selftest()` in `firmware/main/main.c`) checks the configuration round-trip across a reflash, the 64 KB and empty-write refusals, and the device token. No CI build compiles it.
 
-Invariants these components rely on: [4 and 5](../invariants.md) (one store entry per pair; a refused binding set leaves the active one, which is what keeps a failed rebuild harmless), [1](../invariants.md) (refused capabilities never reach an adapter) and [9](../invariants.md) (a bound bar item takes two slots and a scene is never a bar item). Rule 9 is enforced by the editor's test `editor/tests/bar.test.ts`; `validate_bar()` implements the same rule in the firmware, and no test compares the two.
+Invariants these components rely on: [4 and 5](../invariants.md) (one store entry per pair; a refused binding set leaves the active one, which is what keeps a failed rebuild harmless), [1](../invariants.md) (refused capabilities never reach an adapter) and [9](../invariants.md) (a bound bar item takes at least two slots and a scene is never a bar item). Rule 9 is enforced by the editor's test `editor/tests/bar.test.ts`; `validate_bar()` implements the same rule in the firmware, and no test compares the two.
 
 Not covered by any test: the request-level refusals of `slate_config_parse()` (invalid UTF-8, NUL bytes, trailing data, oversize); the message screens other than the address row, and `restore_stored()`'s paths for a missing, invalid or newer stored document; edit mode, the action state machine in `slate_component.c` and the `EDIT MODE` label; `slate_ui_network_connected()`; the store's recovery paths (NVS erase, reformat, the `fs_ready` marker, the leftover `config.tmp`) and `slate_store_factory_reset()`; the `minimal-light` palette on a real panel beyond its token values.
 

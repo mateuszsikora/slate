@@ -137,6 +137,7 @@ Restate the change in the "You changed → You must also update" table of `AGENT
 - **By-name parts of the map** own only what they name. A new Home Assistant or update file in `editor/src/` belongs to the editor until somebody adds it to the right rule, and a new file under `.github/` outside what C1 lists matches no rule at all.
 - **The catch-all cannot tell whether the new document describes the path that changed.**
 - **A file with several owners passes with any owner's document,** right or wrong.
+- **A self-test flag can bypass C6.** C6 sends a change to `firmware/main/CMakeLists.txt` to the testing guide, but a component may define its flag in its own `CMakeLists.txt`, as `slate_setup` does; that change matches only the component's rule, and the testing guide's list of flags can go stale. Extending C6 to every component's `CMakeLists.txt` would not help, because of the previous point.
 - **The bare `§N` rule is a heuristic, wrong both ways.** A section of a document other than `DESIGN.md` or an RFC, cited by bare number in code, reads as a `DESIGN.md` section. And a real `DESIGN.md` section cited within five lines below a mention of an RFC is not checked at all.
 - **History keeps old paths.** A decision or a record that names a document in plain text still names the old path after the document moves, and nothing flags it; only its links are checked.
 - **It does not compare versions with what they describe.** It makes a pinned dependency's bump touch `THIRD_PARTY_NOTICES.md`; it does not read the version there.

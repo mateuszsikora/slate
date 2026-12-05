@@ -7,7 +7,7 @@ When the firmware crashes, the panel restarts and keeps a record of the crash, a
 - In the editor's device panel, **Last reset** reads `panic, boot #<n>` after a crash. Any other reason, such as `power_on`, is not a crash.
 - Every start, the panel logs one line about its dump, tagged `coredump`. The editor's **Log** panel shows it while it is still in the panel's retained log:
   - `no core dump on flash`: the panel has not crashed since its flash was last erased.
-  - `core dump on flash: 24576 B, task "slate_ui" at pc 0x42012345, image 1a2b3c4d5 (NOT this firmware) — GET /api/v1/coredump`: there is a dump. The quoted name is the task that crashed. `image` is the first characters of the SHA-256 of the `.elf` of the firmware that crashed, followed by `(this firmware)` or `(NOT this firmware)`. A task or image of `unknown` means the dump did not record it.
+  - `core dump on flash: 24576 B, task "slate_lvgl" at pc 0x42012345, image 1a2b3c4d5 (NOT this firmware) — GET /api/v1/coredump`: there is a dump. The quoted name is the task that crashed. `image` is the first characters of the SHA-256 of the `.elf` of the firmware that crashed, followed by `(this firmware)` or `(NOT this firmware)`. A task or image of `unknown` means the dump did not record it.
   - `core dump on flash: <n> B, no summary available — fetch it from GET /api/v1/coredump`: there is a dump and the panel could not summarise it. Download it anyway.
   - `core dump on flash is unreadable (<error>) — GET /api/v1/coredump says so too`: the dump is damaged, or the flash could not be read. Downloading it will be refused.
 
@@ -47,7 +47,7 @@ esp-coredump info_corefile --core firmware/build/coredump.bin --core-format raw 
 
 ## What the dump keeps
 
-- **What is in it:** each task's stack and registers at the moment of the crash, the name of the task that crashed, and the image identity. Global variables and the heap are not in it, so neither is the panel's token.
+- **What is in it:** each task's stack and registers at the moment of the crash, the name of the task that crashed, and the image identity. Global variables and the heap are not in it, but a stack holds whatever its task had there at that moment, and a task answering a request copies the panel's token onto its stack. A dump can therefore contain the token: do not post one publicly, and treat it like the token itself.
 - **How long it stays:** across restarts, firmware updates, rollbacks and a factory reset. A crash replaces it with the new crash's dump; there is only ever one. Erasing the flash, for example with the erase option of the flashing page, removes it.
 - **Who can read it:** anyone with the panel's token; on the setup network too, but never without the token.
 

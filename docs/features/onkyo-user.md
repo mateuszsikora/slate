@@ -64,9 +64,9 @@ While the editor's **Preview** is on, taps on the panel do not reach any device.
 | Situation | Tiles | Panel bar | Editor |
 |---|---|---|---|
 | Every receiver connected and answering | current state | `PROVIDERS ONLINE` | `onkyo` with status `online` |
-| Some receivers connected | tiles of the others dimmed | `ONKYO DEGRADED` | `degraded` |
+| Some receivers connected, or a receiver accepts the connection but never answers | tiles of the others dimmed; a receiver that never answered keeps the placeholder | `ONKYO DEGRADED` | `degraded` |
 | No receiver connected now, but one answered earlier | every receiver tile dimmed | `ONKYO OFFLINE` | `offline` |
-| The panel tried every receiver and none has ever answered | every receiver tile shows the placeholder | `ONKYO ERROR` | `error` |
+| The panel tried every receiver, none is connected, and none has ever answered | every receiver tile shows the placeholder | `ONKYO ERROR` | `error` |
 | Just published, not every receiver tried yet | placeholder | `ONKYO CONNECTING` | `connecting` |
 | The panel lost Wi-Fi | every receiver tile dimmed | `ONKYO OFFLINE` | `offline` |
 

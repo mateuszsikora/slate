@@ -65,7 +65,7 @@ A touch on a dark screen never reaches a tile, so you cannot switch a light by a
 | Why the screen is dark | What a touch does |
 |---|---|
 | `screen_off_after` ran out, `wake_on_touch` is `true` | Lights the screen at the current day or night level. The touch does nothing else. |
-| `screen_off_after` ran out, `wake_on_touch` is `false` | Nothing. The screen stays dark until you publish a configuration, the panel enters setup mode, or it restarts. |
+| `screen_off_after` ran out, `wake_on_touch` is `false` | Nothing. The screen stays dark until you publish a configuration, the panel enters setup mode, or it restarts. A touch while the schedule's level is `0` is the exception: it cancels the timer's blanking, so the screen lights when the schedule moves above `0`. |
 | The current level is `0` (for example `brightness_night: 0` at night) | Nothing visible. The screen lights when the schedule moves to a level above `0`. |
 
 ### In setup mode and during a factory reset
