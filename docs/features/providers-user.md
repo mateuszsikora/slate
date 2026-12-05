@@ -7,10 +7,10 @@ A provider is the part of the panel that talks to one system your devices live i
 | Provider id | Called in the editor | On a panel badge | What it is | Document |
 |---|---|---|---|---|
 | `ha` | `Home Assistant` | `Home Assistant` | one connection from the panel to your Home Assistant | [Home Assistant](home-assistant-user.md) |
-| `direct` | `External API` | `Direct` | state your own script or Node-RED flow sends to the panel | [External API](direct-user.md) |
-| `shelly` | `shelly` | `Shelly` | the panel reading Shelly relays on your network by itself | [Shelly](shelly-user.md) |
-| `onkyo` | `onkyo` | `Onkyo` | the panel holding a connection to an Onkyo or Integra receiver | [Onkyo](onkyo-user.md) |
-| `tuya` | `Tuya` | `tuya` | the panel driving Tuya and Smart Life devices through the Tuya cloud | [Tuya](tuya-user.md) |
+| `direct` | `External API` | `External API` | state your own script or Node-RED flow sends to the panel | [External API](direct-user.md) |
+| `shelly` | `Shelly` | `Shelly` | the panel reading Shelly relays on your network by itself | [Shelly](shelly-user.md) |
+| `onkyo` | `Onkyo` | `Onkyo` | the panel holding a connection to an Onkyo or Integra receiver | [Onkyo](onkyo-user.md) |
+| `tuya` | `Tuya` | `Tuya` | the panel driving Tuya and Smart Life devices through the Tuya cloud | [Tuya](tuya-user.md) |
 
 All five are present on every panel, whether you use them or not. A provider you have not set up reports `unconfigured`, which does nothing to the tiles of the others.
 
@@ -60,12 +60,12 @@ A tap you make just before a provider disconnects fails at once rather than afte
 
 The editor shows the same statuses, in lower case, in four places:
 
-- **The top bar** lists every provider by its editor name (`External API`, `Home Assistant`, `Tuya`, `shelly`, `onkyo`) with a dot: green for `online`, amber for `connecting` or `degraded`, red for `offline` or `error`, grey for `unconfigured`. Hovering over one shows, for example, `Home Assistant: online`.
+- **The top bar** lists every provider by its editor name (`External API`, `Home Assistant`, `Tuya`, `Shelly`, `Onkyo`) with a dot: green for `online`, amber for `connecting` or `degraded`, red for `offline` or `error`, grey for `unconfigured`. Hovering over one shows, for example, `Home Assistant: online`.
 - **The Device panel** shows each provider as a chip with its name and status, for example `Tuya` `degraded`.
-- **The Inspector's Provider list** shows each provider with its status, for example `Home Assistant — online` or `shelly — unconfigured`. It shows `unknown` when the editor has no status from the panel.
+- **The Inspector's Provider list** shows each provider with its status, for example `Home Assistant — online` or `Shelly — unconfigured`. It shows `unknown` when the editor has no status from the panel.
 - **Integrations** shows the status as a chip on the `Home Assistant`, `Tuya` and `External API` cards. The Tuya card adds a line under it: `Tuya status: <status>.`, or one of the sentences in [Tuya](tuya-user.md) when the panel knows the cause. Shelly and Onkyo have no card.
 
-When you pick a resource for a tile whose provider is `unconfigured`, the area under **Resource ID** says `<provider> is not configured on this panel yet. Open Integrations to connect it.`, for example `Home Assistant is not configured on this panel yet. Open Integrations to connect it.` For Home Assistant and Tuya, do what it says. For Shelly and Onkyo there is nothing to connect: type the resource ID and publish, as [Shelly](shelly-user.md) and [Onkyo](onkyo-user.md) describe.
+When you pick a resource for a tile whose provider is `unconfigured`, the area under **Resource ID** says what to do. For Home Assistant and Tuya it reads `<provider> is not configured on this panel yet. Open Integrations to connect it.`, for example `Home Assistant is not configured on this panel yet. Open Integrations to connect it.` For Shelly and Onkyo there is nothing to connect, and it reads `No <provider> resource is on the published dashboard yet. Type its ID above and publish the dashboard.`, as [Shelly](shelly-user.md) and [Onkyo](onkyo-user.md) describe.
 
 ## See also
 

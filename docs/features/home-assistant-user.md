@@ -87,7 +87,8 @@ The status chip on the card shows the panel's view of the connection: `unconfigu
 
 The picker can show:
 
-- `The Home Assistant catalog is unavailable (provider_unavailable).`: the panel is not connected to Home Assistant right now, or has never been. Connect it under **Integrations**, or wait for it to reconnect.
+- `Home Assistant is not configured on this panel yet. Open Integrations to connect it.`: no Home Assistant is connected. Connect it under **Integrations**.
+- `The Home Assistant catalog is unavailable (provider_unavailable).`: the panel has Home Assistant credentials but is not connected right now. Wait for it to reconnect, or check the status in **Integrations**.
 - `The Home Assistant catalog is unavailable (catalog_timeout).`: Home Assistant did not deliver the entity list within 30 seconds.
 - `The Home Assistant catalog is unavailable (catalog_busy).`: another editor window is loading the list from the same panel, or loaded it less than 30 seconds ago and has not collected it. Click **Retry** in a moment.
 - `The Home Assistant catalog is unavailable (<code>).` with another code, such as `ha_catalog_failed` or `ha_unavailable`: Home Assistant refused the request or the connection dropped while it was running.
