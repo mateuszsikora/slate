@@ -138,6 +138,28 @@ class ChangeRules(unittest.TestCase):
         self.repo.commit()
         self.assertEqual(run_check(self.repo)[0], 0)
 
+    def test_nested_firmware_test_needs_no_documentation(self) -> None:
+        self.repo.write("firmware/tests/esp32tl/test_actions.py", "def test_tap(): pass\n")
+        self.assertEqual(run_check(self.repo)[0], 0)
+
+    def test_firmware_harness_support_needs_its_feature_document(self) -> None:
+        for path in ("slate_support.py", "conftest.py", "pytest.ini",
+                     "requirements.txt", "boards/slate.toml"):
+            with self.subTest(path=path):
+                full_path = "firmware/tests/esp32tl/" + path
+                self.repo.write(full_path, "changed\n")
+                code, out = run_check(self.repo)
+                self.assertEqual(code, 1, out)
+                self.assertIn("[F15]", out)
+                self.assertNotIn("[F0]", out)
+                (self.repo.root / full_path).unlink()
+
+        self.repo.write("firmware/tests/esp32tl/slate_support.py", "changed\n")
+        self.repo.write("docs/API.md", "# API\nUnrelated update.\n")
+        self.assertEqual(run_check(self.repo)[0], 1)
+        self.repo.write("docs/features/firmware-testing-technical.md", "# Harness\n")
+        self.assertEqual(run_check(self.repo)[0], 0)
+
     def test_an_untracked_document_counts(self) -> None:
         self.append("firmware/components/slate_api/slate_api.c")
         self.repo.commit()

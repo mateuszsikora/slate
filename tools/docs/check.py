@@ -168,6 +168,11 @@ RULES: list[Rule] = [
          _feature("editor"),
          "Editor changed: update docs/features/editor-user.md "
          "or docs/features/editor-technical.md"),
+    Rule("F15",
+         r"^firmware/tests/",
+         _feature("firmware-testing"),
+         "Firmware test infrastructure changed: update docs/features/firmware-testing-user.md "
+         "or docs/features/firmware-testing-technical.md"),
     Rule("F0",
          r"^(firmware/|editor/|flasher/|tools/)",
          r"^docs/features/[^/]+-(user|technical)\.md$",
@@ -213,7 +218,7 @@ RULES: list[Rule] = [
 TEST_PATTERNS = [
     r"^editor/tests/",
     r"\.(test|spec)\.[jt]sx?$",
-    r"(^|/)tests?/test_[^/]*\.py$",
+    r"(^|/)tests?/(?:[^/]+/)*test_[^/]*\.py$",
     r"^tools/[^/]+/test_[^/]*\.py$",
 ]
 LOCK_PATTERNS = [r"(^|/)package-lock\.json$", r"(^|/)dependencies\.lock$"]

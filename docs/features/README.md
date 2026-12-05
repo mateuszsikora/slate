@@ -18,6 +18,7 @@ Each feature has two documents in this directory. `<feature>-user.md` says what 
 | Updates: installing firmware: the flashing page, release updates, development OTA and rollback | [`updates-user.md`](updates-user.md) | [`updates-technical.md`](updates-technical.md) | `slate_ota`, `slate_update`, `tools/ota/`, `tools/flasher/`, `flasher/`, `editor/src/lib/update.ts`, `editor/src/ui/UpdatePanel.tsx` |
 | Diagnostics: core dumps off the panel | [`diagnostics-user.md`](diagnostics-user.md) | [`diagnostics-technical.md`](diagnostics-technical.md) | `slate_coredump`, `tools/coredump/` |
 | Editor: the browser editor the panel serves | [`editor-user.md`](editor-user.md) | [`editor-technical.md`](editor-technical.md) | `editor/` except the files above, `slate_editor` |
+| Firmware testing: local simulator scenarios and their harness | [`firmware-testing-user.md`](firmware-testing-user.md) | [`firmware-testing-technical.md`](firmware-testing-technical.md) | `firmware/tests/` |
 
 The device API and the dashboard format are specifications as well as features, so [`API.md`](../API.md) and [`CONFIGURATION.md`](../CONFIGURATION.md) own them; the dashboard's technical document covers the runtime behind the format.
 
@@ -41,6 +42,7 @@ Which document a change must update. A rule fails when a changed path matches it
 | F12 | `^(firmware/components/(slate_ota\|slate_update)/\|tools/(ota\|flasher)/\|flasher/\|editor/src/(lib/update\.ts\|ui/UpdatePanel\.tsx)$)` | `^docs/features/updates-(user\|technical)\.md$` | Installing or updating firmware changed: update docs/features/updates-user.md or docs/features/updates-technical.md |
 | F13 | `^(firmware/components/slate_coredump/\|tools/coredump/)` | `^docs/features/diagnostics-(user\|technical)\.md$` | Core dumps or diagnostics changed: update docs/features/diagnostics-user.md or docs/features/diagnostics-technical.md |
 | F14 | `^(editor/(?!src/lib/(ha\|update)\.ts$\|src/ui/UpdatePanel\.tsx$\|src/generated/)\|firmware/components/slate_editor/)` | `^docs/features/editor-(user\|technical)\.md$` | Editor changed: update docs/features/editor-user.md or docs/features/editor-technical.md |
+| F15 | `^firmware/tests/` | `^docs/features/firmware-testing-(user\|technical)\.md$` | Firmware test infrastructure changed: update docs/features/firmware-testing-user.md or docs/features/firmware-testing-technical.md |
 | F0 | `^(firmware/\|editor/\|flasher/\|tools/)` | `^docs/features/[^/]+-(user\|technical)\.md$` | Code that no rule owns changed: add its feature documents (docs/features/<feature>-user.md and -technical.md) and add the path to RULES in tools/docs/check.py and to the map in docs/features/README.md |
 | C1 | `^\.github/(workflows/\|dependabot\.yml$\|sdkconfig\.ci-\|release-notes\.md\.in$)` | `^docs/guides/(development\|testing)\.md$` | CI or release automation changed: update docs/guides/development.md, or docs/guides/testing.md if what CI tests changed |
 | C2 | `^(firmware/(CMakeLists\.txt\|cmake/\|sdkconfig\.defaults$\|partitions\.csv$)\|tools/(fonts\|editor)/)` | `^docs/guides/development\.md$` | Build configuration or asset generation changed: update docs/guides/development.md |
@@ -60,7 +62,7 @@ How to read it:
 
 These need no documentation of their own and match no rule:
 
-- test files: `editor/tests/`, `*.test.*` and `*.spec.*`, `test_*.py`, and changes wholly inside the test branch of a firmware `#ifdef SLATE_<X>_SELFTEST` in a `.c` or `.h` file;
+- test files: `editor/tests/`, `*.test.*` and `*.spec.*`, `test_*.py` nested under `test/` or `tests/`, `tools/*/test_*.py`, and changes wholly inside the test branch of a firmware `#ifdef SLATE_<X>_SELFTEST` in a `.c` or `.h` file;
 - lock files: `editor/package-lock.json`, `flasher/package-lock.json`, `firmware/dependencies.lock`;
 - pure version bumps of an Action or an npm dependency the documentation does not cite;
 - the licence: `LICENSE`, `LICENSES/`; and `.gitignore`;

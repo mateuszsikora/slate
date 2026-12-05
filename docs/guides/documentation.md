@@ -97,7 +97,7 @@ Run it before you finish. It exits 0 when every changed path has the documentati
 
 **Set aside first**, on the source side only:
 
-- test files;
+- test files, including `test_*.py` nested under `test/` or `tests/`; firmware test helpers, fixtures, dependency pins and board/pytest configuration are owned by F15 and still require their feature documentation;
 - changes wholly inside the test code of a firmware `.c` or `.h` file: the branch of an `#if` on `SLATE_<X>_SELFTEST` that compiles only with the self-test on. The self-tests are compiled into the files they test because they test `static` functions, so the check reads the conditionals instead of the file name. It follows `#else`, `#ifndef` and nesting. A condition it cannot be sure of (`||`, `#elif`, a negation joined to other terms) counts as production. Adding or deleting a whole self-test block is test-only; adding or removing the `#ifdef` and `#endif` around lines that stay is not, because it moves code between the test and the image;
 - lock files;
 - pure version bumps: every added and removed line is a version line and the lines without the version are the same. That covers `uses:` in the workflows and npm dependencies, **except the pins the documentation names**: ESP-IDF and Node in the workflows, every `idf_component.yml`, React and ESP Web Tools, whose versions `THIRD_PARTY_NOTICES.md` or the guides state. If the filter itself fails, the check fails.

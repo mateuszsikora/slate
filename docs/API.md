@@ -653,8 +653,9 @@ client authenticates with its first frame, within five seconds:
 With a device-session credential, `{"type":"auth_ok"}` is followed by the
 retained log backlog and a current `status` frame. An External API key receives
 only `auth_ok` and direct-provider `action` frames after it attaches; it cannot
-receive logs, status or editor events. A bad credential, a malformed first frame
-or silence for five seconds gets `{"type":"auth_invalid"}` and a 1008 close.
+receive logs, status or editor events. A bad credential or a malformed first frame
+gets `{"type":"auth_invalid"}` and a 1008 close. Silence for five seconds gets
+a 1008 close without an `auth_invalid` message.
 Nothing else is accepted before `auth_ok`.
 
 Device → client:
