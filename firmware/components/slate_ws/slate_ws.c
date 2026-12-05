@@ -61,7 +61,11 @@ static const char *TAG = "ws";
 #define SLATE_WS_LOG_CAPTURE_BYTES 512
 #define SLATE_WS_RX_BYTES          256
 #define SLATE_WS_JSON_BYTES        (SLATE_WS_LOG_CAPTURE_BYTES * 6 + 96)
-#define SLATE_WS_TASK_STACK        6144
+/* ws_task keeps 3680 B of line/JSON buffers live while format_status_json
+ * adds 1120 B of provider/reason buffers plus printf's call frames. 6 KiB
+ * overflowed in esp32tl on the first status after boot-log replay;
+ * allow for that path. */
+#define SLATE_WS_TASK_STACK        8192
 #define SLATE_WS_TASK_PRIORITY     3
 #define SLATE_WS_POLL_MS           50
 #define SLATE_WS_AUTH_TIMEOUT_US   (5LL * 1000000)
