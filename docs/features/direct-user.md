@@ -61,7 +61,7 @@ The key comes from `SLATE_API_KEY`, and from `SLATE_TOKEN` if that is unset, jus
 
 `agent.py` keeps an in-memory model of one resource. When an action arrives, it applies the action to the model, answers the panel, and publishes the model's new state through the same endpoint as `publish.sh`. The light starts on, at brightness 62 and colour temperature 3200 K. It accepts `toggle`, `set_power`, `set_brightness` from 0 to 100 (0 switches it off) and `set_color_temperature` from 2200 to 6500. The cover starts at position 43, not moving. It accepts `toggle`, `open`, `stop` and `close`. Only its reported motion changes; its position stays at 43. It refuses any other action and does not publish after a refusal.
 
-A tile with no state yet cannot be tapped, so the agent publishes its model's state as soon as it has attached, and again after every action it carries out. You do not need to run `publish.sh` first.
+A tile with no state yet cannot be tapped, so the agent publishes its model's state as soon as the panel has taken the attachment, and again after every action it carries out. You do not need to run `publish.sh` first. An agent the panel turns away because another client is attached publishes nothing, so it does not overwrite the state that client published.
 
 While it runs, the agent prints:
 
@@ -73,13 +73,13 @@ While it runs, the agent prints:
 | `  publish refused: HTTP <status> <body>` | The new state was refused. The bodies are the ones in the `publish.sh` table. |
 | `  publish failed: <reason>` | The publication did not reach the panel. The agent keeps running and publishes again after the next action. |
 | `  answered success:false — the tile reverts immediately (§5.3)` | `--fail` refused the action. |
-| `panel refused: provider_busy (another client is attached)` | Another client is already attached. The agent exits with 1. |
+| `panel refused: provider_busy (another client is attached)` | Another client is already attached. On the first connection the agent exits with 1. After a dropped connection it can be the agent's own previous connection, which the panel lets go within about 25 seconds, so the agent prints `reconnecting in <n> s` and tries again. |
 | `the panel rejected the token` | The key is wrong or has been revoked. Exits with 1. |
-| `connection lost: <reason>`, then `reconnecting in <n> s` | A connection the panel had accepted ended, for example because the panel restarted, lost Wi-Fi, or a key was revoked. The agent reconnects after 1 second, doubling the pause after each failed attempt up to 30 seconds. |
+| `connection lost: <reason>`, then `reconnecting in <n> s` | A connection the panel had accepted ended, for example because the panel restarted, lost Wi-Fi, or a key was revoked. The agent reconnects after 1 second, doubling the pause after each attempt up to 30 seconds; a connection that lasted at least 30 seconds starts the pause at 1 second again. |
 | `cannot reach <host>: <reason>` | Connecting failed. On the first connection the agent exits with 1, because the address is wrong or the panel is off; after it has been connected once it prints `reconnecting in <n> s` and tries again. |
 | `set SLATE_API_KEY to a named External API key` | Neither variable is set. Exits with 2. |
 
-The agent exits with 0 when you press Ctrl-C. When nothing has arrived for 20 seconds it sends the panel a `ping`, so a connection that died without closing is noticed and replaced. If you started it with `SLATE_TOKEN`, it also prints the panel's `status:` heartbeats and its log lines.
+The agent exits with 0 when you press Ctrl-C. When nothing has arrived for 20 seconds it sends the panel a WebSocket ping, which the panel answers. No answer within 10 seconds ends the connection with `connection lost: the panel did not answer a ping within 10 s`, so a panel that left the network without closing the connection is noticed within half a minute and the agent reconnects. Problems (`publish refused`, `publish failed`, `panel refused`, `connection lost`, `cannot reach`) go to standard error, everything else to standard output. If you started it with `SLATE_TOKEN`, it also prints the panel's `status:` heartbeats and its log lines.
 
 To write your own client, follow [the WebSocket section](../API.md#websocket) and step 3 of [the direct provider](../API.md#the-direct-provider). Answering an action only acknowledges it: the tap is confirmed when your program publishes the resource's new state.
 

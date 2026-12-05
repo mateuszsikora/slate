@@ -27,7 +27,7 @@ For anyone who changes code here and has to say how it was verified. It lists ev
 
 ## Python tests
 
-`tools/direct/test_agent.py` covers the in-memory cover model of the External API reference client, `tools/direct/agent.py`. `tools/docs/test_check.py` and `tools/docs/test_decisions_index.py` cover the documentation check and the decisions index generator; they build temporary git repositories, and one of them runs the integrity checks on this repository. Both suites use only the standard library's `unittest`.
+`tools/direct/test_agent.py` covers the in-memory cover model of the External API reference client, `tools/direct/agent.py`, and its session and reconnect logic against a fake panel on a loopback port. `tools/docs/test_check.py` and `tools/docs/test_decisions_index.py` cover the documentation check and the decisions index generator; they build temporary git repositories, and one of them runs the integrity checks on this repository. Both suites use only the standard library's `unittest`.
 
 ## Firmware self-tests
 
