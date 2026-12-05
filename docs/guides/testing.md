@@ -9,6 +9,7 @@ For anyone who changes code here and has to say how it was verified. It lists ev
 | Editor | `npm test` in `editor/` | Node.js 24. No panel. | yes, in the `editor` job |
 | External API reference client | `python3 -m unittest discover -s tools/direct -p 'test_*.py'` | Python 3 | no |
 | Documentation check | `python3 -m unittest discover -s tools/docs -p 'test_*.py'` | Python 3 and git | yes, the `docs` job |
+| Firmware scenarios (esp32tl) | `build/esp32tl-venv/bin/pytest firmware/tests/esp32tl --esp32tl-backend esp32sim` | Prepared runtime and a built development image; [setup](../features/firmware-testing-user.md). No panel. | no |
 | Firmware self-tests | a self-test build, flashed, and its boot log read | ESP-IDF and a panel | compiled only, 13 of 18 |
 | Milestone acceptance | the procedure in [m1-exit-test.md](../m1-exit-test.md) | a panel | no |
 
@@ -29,6 +30,8 @@ For anyone who changes code here and has to say how it was verified. It lists ev
 `tools/direct/test_agent.py` covers the in-memory cover model of the External API reference client, `tools/direct/agent.py`. `tools/docs/test_check.py` and `tools/docs/test_decisions_index.py` cover the documentation check and the decisions index generator; they build temporary git repositories, and one of them runs the integrity checks on this repository. Both suites use only the standard library's `unittest`.
 
 ## Firmware self-tests
+
+For host-driven firmware scenarios with simulated peripherals, use the [esp32tl suite](../features/firmware-testing-user.md). Its [technical document](../features/firmware-testing-technical.md#tests) lists covered paths and limitations. The self-tests below are separate and run on a panel.
 
 The firmware's tests are compiled into the components they test, inside `#ifdef SLATE_<X>_SELFTEST` blocks, because most of what they test is `static`. Each runs at boot when its flag is defined and logs one line per check and then a summary such as `selftest: 32 checks, 0 failure(s)`; the exact summary wording differs between components. The comment at the top of `firmware/main/CMakeLists.txt` lists the flags with what each one exercises, except `SLATE_SETUP_SELFTEST` and `SLATE_WS_SELFTEST`. `SLATE_SETUP_SELFTEST` is defined and described in `firmware/components/slate_setup/CMakeLists.txt`. `SLATE_WS_SELFTEST` has no description in either file; it runs `slate_ws_selftest()` in `firmware/components/slate_ws/slate_ws.c`, which checks the WebSocket server's invariants that need no external client.
 

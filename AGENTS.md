@@ -27,6 +27,7 @@ Every commit and pull request that changes behaviour lands its documentation in 
 | `slate_ota`, `slate_update`, `tools/ota/`, `tools/flasher/`, `flasher/`, `editor/src/lib/update.ts`, `editor/src/ui/UpdatePanel.tsx` | `docs/features/updates-*.md` | F12 |
 | `slate_coredump`, `tools/coredump/` | `docs/features/diagnostics-*.md` | F13 |
 | the rest of `editor/`, `slate_editor` | `docs/features/editor-*.md` | F14 |
+| `firmware/tests/` helpers, fixtures, dependencies and configuration | `docs/features/firmware-testing-*.md` | F15 |
 | anything else under `firmware/`, `editor/`, `flasher/`, `tools/` | a **new** `docs/features/<feature>-user.md` or `-technical.md`, and the path added to the map | F0 |
 | `.github/workflows/`, `dependabot.yml`, `sdkconfig.ci-*`, `release-notes.md.in` | `docs/guides/development.md`, or `testing.md` if what CI tests changed | C1 |
 | `firmware/CMakeLists.txt`, `firmware/cmake/`, `sdkconfig.defaults`, `partitions.csv`, `tools/fonts/`, `tools/editor/` | `docs/guides/development.md` | C2 |

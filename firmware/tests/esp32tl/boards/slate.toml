@@ -1,0 +1,10 @@
+# Production Waveshare ESP32-S3-Touch-LCD-7, N16R8.
+# No fictional GPIO substitutes for CH422G, GT911 or the RGB panel.
+name = "slate"
+chip = "esp32s3"
+flash_mb = 16
+psram_mb = 8
+
+[i2c.panel]
+sda = 8
+scl = 9
