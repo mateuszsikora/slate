@@ -48,7 +48,7 @@ On the timeout paths `abandon_attempt()` calls `esp_wifi_disconnect()` and waits
 
 `sleep_or_restart()` waits out the backoff in 1 s slices for the steps below the ceiling and returns early on new credentials. While `setup_client_attached()` (the setup access point was requested and `esp_wifi_ap_get_sta_list()` reports a client) the wait is stretched to the ceiling, 30 s, so that attempts do not keep taking the radio off the access point's channel under the person using the page. It never skips an attempt.
 
-`request_setup()` posts `SLATE_WIFI_EVENT_SETUP_REQUESTED` with a `slate_wifi_setup_reason_t` when none is outstanding or the reason changed; `release_setup()` posts `SLATE_WIFI_EVENT_SETUP_RELEASED` only if one is outstanding, after `CONNECTED`. Nothing in `slate_wifi` observes either event, and it never writes the Wi-Fi mode after start: raising the access point cannot stop the station trying ([DESIGN.md §9.4](../DESIGN.md#94-when-the-network-goes-away-later)).
+`request_setup()` posts `SLATE_WIFI_EVENT_SETUP_REQUESTED` with a `slate_wifi_setup_reason_t` when none is outstanding, the reason changed, or the station restarted since the last post (`reset_attempts()` sets `s_setup_restarted`: new credentials from `POST /wifi`, or none after `DELETE /wifi`); `release_setup()` posts `SLATE_WIFI_EVENT_SETUP_RELEASED` only if one is outstanding, after `CONNECTED`. Nothing in `slate_wifi` observes either event, and it never writes the Wi-Fi mode after start: raising the access point cannot stop the station trying ([DESIGN.md §9.4](../DESIGN.md#94-when-the-network-goes-away-later)).
 
 ### A static address proves itself
 
@@ -70,7 +70,7 @@ All lwIP calls go through `esp_netif_tcpip_exec()`. `MSG_DISCONNECTED`, `MSG_APP
 
 `raise_ap(reason)`:
 
-1. If the access point is already up, only `present_setup_card()` runs again (the reason changed). `configure_ap()` does not, so the network keeps the authentication it came up with, while the redrawn card reads `setup_ap_pass` afresh: after a `POST /wifi` that changed `setup_password` and a join that failed, the card shows the new passphrase and a `WIFI:T:WPA` QR for a network that is still open, or `nopass` for one that still wants the old passphrase. The two agree again the next time the access point is raised.
+1. If the access point is already up, only `present_setup_card()` runs again (the reason changed, or a submission failed). `configure_ap()` does not, so the network keeps the authentication it came up with, while the redrawn card reads `setup_ap_pass` afresh: after a `POST /wifi` that changed `setup_password` and a join that failed, the card shows the new passphrase and a `WIFI:T:WPA` QR for a network that is still open, or `nopass` for one that still wants the old passphrase. The two agree again the next time the access point is raised.
 2. `create_ap_netif()` on first use: `esp_netif_create_default_wifi_ap()`, DHCP server option `ESP_NETIF_DOMAIN_NAME_SERVER` with `192.168.4.1` as the DNS server, and `ESP_NETIF_CAPTIVEPORTAL_URI` (RFC 8910, option 114) set to `http://192.168.4.1`.
 3. `esp_wifi_set_mode(WIFI_MODE_APSTA)`, then `configure_ap()`: SSID `slate_store_device_name()`, channel `AP_CHANNEL` (1; the driver moves it to the station's channel when the station associates), `AP_MAX_CLIENTS` (4), open unless `setup_ap_pass` holds at least 8 characters, then `WIFI_AUTH_WPA2_PSK`. On failure the mode goes back to `WIFI_MODE_STA`.
 4. Check that the interface came up on `SLATE_SETUP_AP_ADDRESS` (`192.168.4.1`, defined in `slate_api.h`), which the token exception and the DNS bind are keyed on.
@@ -177,7 +177,7 @@ Compile-time constants: in `slate_wifi.c`, `COLD_BOOT_ATTEMPTS` 3, `STATION_LOST
 
 A static address that fails its trial and then gets a DHCP lease is a connected panel: no setup card is shown, the screen shows the DHCP address, and the reason is only in `/info.network.last_error`, `/info.network.ipv4.static.state`, the log, and the setup page the next time the access point is up. The page's addressing hint (`it goes back to an automatic one and says which on its screen`) promises more than the firmware does.
 
-The card is redrawn only when `request_setup()` posts, which it does when the reason changes. A second submission that fails three times while the access point is already up for `SLATE_WIFI_SETUP_CONNECT_FAILED` does not post again, so the screen keeps the previous failure's line; `/info.network.last_error` and the setup page have the current one.
+The card is redrawn only when `request_setup()` posts: when the reason changes, and after every restart of the station, so a second submission that fails three times while the access point is already up for `SLATE_WIFI_SETUP_CONNECT_FAILED` redraws the card with its own network and error.
 
 The setup page's own texts for these and for every refusal are listed in [setup-user.md](setup-user.md#messages-on-the-setup-page); they come from the `ERRORS`, `STATIC_STATES` and `REFUSALS` tables in `portal.html`.
 

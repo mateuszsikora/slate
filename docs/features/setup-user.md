@@ -59,7 +59,7 @@ The next time you open the setup page, **Addressing** opens by itself with what 
 Both settings are sent with **Join network** and are optional. Leaving a field empty keeps the current setting.
 
 - **Web editor access** (open by default): **New administrator PIN** takes 4–12 digits. With a PIN, the editor asks for it every time it is opened; without one, anyone on your network can open the editor. **Do not require a PIN** removes an existing PIN. Setting or removing the PIN signs out any open editor. A forgotten PIN can only be cleared by a [factory reset](#factory-reset). What the PIN protects is described in the [README](../../README.md#administrator-access).
-- **Recovery network security**: the setup network is open by default. **New setup password** (8–63 characters) protects future setup sessions; the panel prints it on its screen next to the QR code, and the QR code carries it. **Make the setup network open next time** removes it. The setup network that is open right now does not change until it is next opened. The setup card can run ahead of it: if the join then fails and the panel's reason for being in setup changes (for example from `No network is configured.`), the card or banner is redrawn with the new setting, so it shows the new password and a QR code that carries it while the network is still open, or `No Wi-Fi password is required.` while the network still wants the old password. Join with the setting the network had when you joined it.
+- **Recovery network security**: the setup network is open by default. **New setup password** (8–63 characters) protects future setup sessions; the panel prints it on its screen next to the QR code, and the QR code carries it. **Make the setup network open next time** removes it. The setup network that is open right now does not change until it is next opened. The setup card can run ahead of it: if the join then fails, the card or banner is redrawn with the new setting, so it shows the new password and a QR code that carries it while the network is still open, or `No Wi-Fi password is required.` while the network still wants the old password. Join with the setting the network had when you joined it.
 
 A setup-network password can also be built into the firmware; see [setup, technical](setup-technical.md#configuration).
 
@@ -117,7 +117,7 @@ The last line of the banner, and the line above `Recovery: …` on the setup car
 | `Could not connect to "<network>".` | Start-up attempts failed with no more specific reason. | Check the network and try again. |
 | `"<network>" is unavailable; reconnecting automatically.` | The network has been gone for five minutes, with no more specific reason. | Wait, or choose another network. |
 
-The full-screen card is used at start-up and after the network was forgotten; the banner over the dashboard is used when a working network went away. If a second attempt fails for the same kind of reason as the first, the screen may keep the earlier line; the setup page shows the current reason.
+The full-screen card is used at start-up and after the network was forgotten; the banner over the dashboard is used when a working network went away. When a network you submit from the setup page fails too, the card is redrawn with that network's name and reason.
 
 ## Messages on the setup page
 

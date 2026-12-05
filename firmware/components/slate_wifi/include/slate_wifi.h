@@ -177,7 +177,9 @@ typedef enum {
      * panel that has never worked, a banner over a dashboard that is still
      * showing yesterday's values for one whose router went away.
      *
-     * Fires at most once per outage. The station keeps trying underneath.
+     * Fires at most once per outage, and again when the reason changes or
+     * when credentials submitted while the access point is up fail too, so a
+     * subscriber can redraw what it shows. The station keeps trying underneath.
      */
     SLATE_WIFI_EVENT_SETUP_REQUESTED,
 
