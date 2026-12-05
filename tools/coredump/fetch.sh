@@ -93,8 +93,9 @@ trap 'rm -f "${body}"' EXIT
 # and not a failure of this script.
 #
 # The limit is the panel's own send budget (SEND_BUDGET_US in slate_coredump.c,
-# 300 s) plus a margin, so a slow link ends with the panel's answer rather than
-# with this script giving up first.
+# 300 s) plus a margin for its last chunk, so a download the panel would finish
+# is never cut off here. One that outlasts the budget still fails, as a broken
+# transfer (curl exit 18), because the panel abandons it without a final chunk.
 set +e
 status="$(authenticated_curl \
     --connect-timeout 5 \

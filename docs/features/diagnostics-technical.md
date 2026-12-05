@@ -49,7 +49,7 @@ The body is the partition's bytes as the panic handler wrote them, which is what
 4. on `200` moves the temporary file onto the output, so a `404` or an error never truncates an earlier download, and prints its size; on any other status prints the `error` field, read from the body by `json_field()` with `python3`;
 5. stops on `-` as the ELF, on a missing ELF, or when `esp-coredump` is not on `PATH`, printing the command to run instead; otherwise `exec`s `esp-coredump info_corefile --core <output> --core-format raw <elf>`.
 
-Its `--max-time 310` is the device's 300 s budget plus a margin, so on a slow link the device's limit is the one that ends a download.
+Its `--max-time 310` is the device's 300 s budget plus a margin for the last chunk, so a download the device would finish is never cut off by the script. One that outlasts the budget still ends as a broken transfer (`curl exit 18`), because the device abandons it without a terminating chunk.
 
 ## Schema
 
