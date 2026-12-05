@@ -5,8 +5,8 @@ import json
 import pytest
 from esp32tl.units import seconds
 
-from slate_support import (BASE, answer, editor, lamp_state, messages_of_type, next_type, post_state,
-                           resources, send, setup_lamp, tap)
+from slate_support import (BASE, answer, editor, lamp_state, login, messages_of_type, next_type,
+                           post_state, ready, resources, send, setup_lamp, tap)
 
 
 @pytest.mark.parametrize("fault,status,error", [
@@ -61,3 +61,24 @@ def test_external_key_has_limited_scope_and_revocation_closes_socket(board):
     # Revocation deliberately terminates the HTTP server session at TCP level.
     board.wait_until(ws.connection.closed, within=seconds(3))
     assert answer(board, network.http_client.get(BASE + "/resources?provider=direct", headers=external)).status == 401
+
+
+def test_station_drop_releases_consumer_for_a_new_session(board):
+    network, _, owner, _, _ = setup_lamp(board)
+    # A short outage need not kill the consumer's socket; the panel closes the
+    # session itself so that slate_ws and slate_direct agree nothing is attached.
+    released = board.console.line("provider direct lost its action consumer")
+    board.wifi.access_point_off()
+    board.wait_until(released, within=seconds(30))
+    lease = network.dhcp.next_lease()
+    board.wifi.access_point_on()
+    board.wait_until(lease, within=seconds(60))
+    ready(board, network)
+    headers = login(board, network)
+    replacement = editor(board, network, headers)
+    attached = board.console.line("provider direct gained an action consumer")
+    send(replacement, {"type": "provider_attach", "provider": "direct"})
+    board.wait_until(attached, within=seconds(3))
+    assert not messages_of_type(replacement, "error")
+    status = answer(board, network.http_client.get(BASE + "/status", headers=headers)).json()
+    assert next(p for p in status["providers"] if p["id"] == "direct")["status"] == "online"
