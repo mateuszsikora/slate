@@ -45,11 +45,11 @@ The body is the partition's bytes as the panic handler wrote them, which is what
 
 1. checks its arguments (one to three) and `SLATE_TOKEN`; prefixes `http://` to a host without a scheme;
 2. creates the output directory and a temporary file `<output>.XXXXXX` beside the output, removed on exit;
-3. runs `curl --config -` with the `Authorization: Bearer` header written to its standard input, so the token is not in the process list, with `--connect-timeout 5 --max-time 120`, writing the body to the temporary file and capturing the status code;
+3. runs `curl --config -` with the `Authorization: Bearer` header written to its standard input, so the token is not in the process list, with `--connect-timeout 5 --max-time 310`, writing the body to the temporary file and capturing the status code;
 4. on `200` moves the temporary file onto the output, so a `404` or an error never truncates an earlier download, and prints its size; on any other status prints the `error` field, read from the body by `json_field()` with `python3`;
 5. stops on `-` as the ELF, on a missing ELF, or when `esp-coredump` is not on `PATH`, printing the command to run instead; otherwise `exec`s `esp-coredump info_corefile --core <output> --core-format raw <elf>`.
 
-Its `--max-time 120` ends a slow download before the device's 300 s budget does.
+Its `--max-time 310` is the device's 300 s budget plus a margin, so on a slow link the device's limit is the one that ends a download.
 
 ## Schema
 

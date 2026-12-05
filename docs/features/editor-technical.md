@@ -65,7 +65,7 @@ Every edit replaces `draft` immutably through `changeDraft()`, which sets `dirty
 
 ### Finding a moved panel
 
-`editor/src/lib/discovery.ts`: `servedByDevice()` is false on `localhost`, `127.0.0.1` and `[::1]`, so `npm run dev` never moves. When the page is served by the panel, `info.name` is known, nothing is dirty, and either the phase is `unreachable` or the session is `ready` with the socket `offline`, `App` waits 5 s, then `deviceAnswersAt(mdnsOrigin(name), name)` fetches `GET /info` from `http://<name>.local` with a 4 s timeout and requires the same `name`. On a match the page shows `Unreachable` with the new origin and calls `window.location.assign()`. The new page starts its own session. Why the panel advertises that name is in [DESIGN.md §4.3](../DESIGN.md#43-authentication).
+`editor/src/lib/discovery.ts`: `servedByDevice()` is false on `localhost`, `127.0.0.1` and `[::1]`, so `npm run dev` never moves. When the page is served by the panel, `info.name` is known, nothing is dirty, and either the phase is `unreachable` or the session is `ready` with the socket `offline`, `App` waits 5 s, then `deviceAnswersAt(mdnsOrigin(name), name)` fetches `GET /info` from `http://<name>.local` with a 4 s timeout and requires the same `name`. On a match the page shows `Unreachable` with the new origin and calls `window.location.assign()`. The new page starts its own session, which asks for the PIN again on a panel that has one, and the moving page says so. Why the panel advertises that name is in [DESIGN.md §4.3](../DESIGN.md#43-authentication).
 
 ## Schema
 
@@ -178,7 +178,7 @@ Session and connection, from `App.tsx`, `Unlock.tsx`, `Unreachable.tsx`, `TopBar
 | `That PIN is not correct.` | `POST /session` answered 401 |
 | `Too many attempts. Wait 30 seconds and try again.` | `POST /session` answered 429 |
 | `The session ended. Enter the administrator PIN again.` | the socket got `auth_invalid` on a PIN-protected panel |
-| `The panel is not answering` | `GET /info` failed, `POST /session` or the `GET /status` after it failed with anything but 401 or 429, or a factory reset completed |
+| `The panel is not answering` | `GET /info` failed, `POST /session` or the `GET /status` after it failed with anything but 401 or 429, or a factory reset completed. The note says the page is trying `<name>.local` only when `fallbackOrigin()` in `App.tsx` returns one, under the same conditions as the mDNS fallback effect; otherwise it says to check that the panel is on |
 | `Found it — moving over` | the panel answered at its mDNS name; the page is moving |
 | `Connecting`, `Connected`, `Offline`, `Session ended` | the connection indicator's tooltip for each `ConnectionState` |
 | `Waiting for the panel…` | the log is empty and the socket is not `online` |
