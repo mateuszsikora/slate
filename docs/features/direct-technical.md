@@ -58,7 +58,7 @@ Nothing expires. The handler stamps no deadline, and `slate_direct` runs no time
 The status changes in two places:
 
 - **`consumer_changed(ctx, attached)`**, called by `slate_ws`. It runs with `true` when a client's `provider_attach` succeeds, and with `false` when the attached client's session is released. On release it also calls `slate_action_provider_unavailable("direct", "consumer_disconnected")`.
-- **`network_changed(connected)`**, called from `wifi_event` on `SLATE_WIFI_EVENT_CONNECTED` and `SLATE_WIFI_EVENT_DISCONNECTED`. On a disconnect it clears `s_consumer_attached` and calls `slate_action_provider_unavailable("direct", "network_offline")`. It does not wait for the WebSocket close, so pending actions revert at the first sign of the loss. On a reconnect the status becomes `degraded`, not `online`: an attachment counts only once a new `provider_attach` reaches `consumer_changed(true)`.
+- **`network_changed(connected)`**, called from `wifi_event` on `SLATE_WIFI_EVENT_CONNECTED` and `SLATE_WIFI_EVENT_DISCONNECTED`. On a disconnect it clears `s_consumer_attached`, calls `slate_action_provider_unavailable("direct", "network_offline")` and, after releasing the lock, `slate_ws_provider_close_consumer("direct")`, which closes the attached session even when the outage left its socket alive; the teardown then releases the attachment in `slate_ws` and calls `consumer_changed(false)`. It does not wait for the WebSocket close, so pending actions revert at the first sign of the loss. On a reconnect the status becomes `degraded`, not `online`: an attachment counts only once a new session's `provider_attach` reaches `consumer_changed(true)`.
 
 ### Actions
 
@@ -160,7 +160,7 @@ A tile fed by `direct` presents according to `slate_state`'s presentation rules 
 - **Feeder stopped, still on the network:** values stay `SLATE_PRESENT_OK` with no limit, because nothing expires them. A feeder that wants a tile to look stale has to publish `available: false`.
 - **No consumer:** `degraded`. The status bar's provider summary reads `DIRECT DEGRADED` when no bound provider is in a worse state, and every tap fails synchronously.
 - **Station down:** `offline`. The summary reads `DIRECT OFFLINE`, `direct` resources are `SLATE_PRESENT_STALE`, and pending actions fail.
-- **Consumer survives a station drop:** `network_changed(false)` clears `s_consumer_attached`, but `slate_ws` keeps the session as the attached consumer when its socket outlives the outage. A repeated `provider_attach` on that socket is treated as a repeat, so `consumer_changed(true)` is not called. The provider then stays `degraded`, and `slate_direct_dispatch` refuses every action with `ESP_ERR_INVALID_STATE` until that session closes and a new one attaches.
+- **Consumer's socket survives a station drop:** `network_changed(false)` closes that session with `slate_ws_provider_close_consumer()`, so `slate_ws` and `slate_direct` agree that nothing is attached, and the client's next session can attach without `provider_busy`.
 
 ### Log (tag `direct`)
 
@@ -211,7 +211,7 @@ A healthy boot logs `I direct: provider ready: POST /api/v1/direct/state`.
   - the route's authentication with an External API key;
   - `provider_attach`, `provider_busy` and `scope_forbidden`;
   - building and delivering the `action` frame, and routing `action_result`;
-  - the consumer-survives-a-station-drop case above.
+  - closing a consumer whose socket survived a station drop.
 
 
 ## See also

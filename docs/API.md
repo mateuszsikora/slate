@@ -766,9 +766,19 @@ tap reverting after three seconds. `success: false` reverts immediately, which
 is the better failure — a detached consumer fails actions at once rather than
 making the panel wait out the timeout.
 
+The attachment belongs to the panel's Wi-Fi connection. When the panel loses
+Wi-Fi it closes the attached client's WebSocket, even if a short outage left
+the socket itself alive, and actions fail until a client connects and attaches
+again. A consumer that should outlast an outage reconnects. The panel sends an
+External API session nothing between actions, so a consumer that wants to notice
+a connection that died quietly sends a WebSocket control ping now and then and
+treats a missing pong as a dead connection. The panel's HTTP server answers a
+control ping with a pong; it does not answer the JSON `ping` above.
+
 `tools/direct/agent.py` is a complete consumer in the standard library alone:
-attach, receive, apply, answer, publish. Run it against a panel with one bound
-light and every tap on that tile round-trips through it.
+connect, attach, publish, receive, apply, answer, publish, and reconnect. Run it
+against a panel with one bound light and every tap on that tile round-trips
+through it.
 
 ## The Shelly provider
 

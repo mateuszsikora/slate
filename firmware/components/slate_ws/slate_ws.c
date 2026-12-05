@@ -682,6 +682,31 @@ void slate_ws_external_keys_changed(void)
     }
 }
 
+void slate_ws_provider_close_consumer(const char *id)
+{
+    ws_provider_t *provider = id ? provider_find(id) : NULL;
+    if (!provider) {
+        return;
+    }
+
+    int fd = -1;
+    portENTER_CRITICAL(&s_state_lock);
+    ws_client_t *client = provider->consumer;
+    if (client != NULL && client->used &&
+        client->generation == provider->consumer_generation) {
+        client->closing = true;
+        client->authenticated = false;
+        fd = client->fd;
+    }
+    portEXIT_CRITICAL(&s_state_lock);
+
+    /* The attachment itself is released by the session teardown, which is
+     * also what tells the provider — the same path as any other close. */
+    if (fd >= 0 && s_server != NULL) {
+        httpd_sess_trigger_close(s_server, fd);
+    }
+}
+
 /** Copy this client's next queued frame, if it is a consumer with one waiting. */
 static ws_provider_t *provider_peek(const ws_client_t *client, uint32_t generation, char *out,
                                     size_t *len)
