@@ -1,12 +1,12 @@
 ---
 name: create-pr
 description: Open a pull request on Slate (mateuszsikora/slate), the ESP32-S3 dashboard panel firmware and editor, or rewrite the title and description of an existing one, following this repository's CONTRIBUTING.md. Use whenever the user asks to open, create or ship a PR, push work for review, or fix up a PR's title or description in this repository. Prefer it over generic PR or commit skills here.
-allowed-tools: Read, Grep, Glob, Write, Bash(git status:*), Bash(git fetch:*), Bash(git log:*), Bash(git diff:*), Bash(git show:*), Bash(git rev-list:*), Bash(git rev-parse:*), Bash(git merge-base:*), Bash(git merge-tree:*), Bash(git branch --show-current), Bash(git branch -m:*), Bash(git switch -c:*), Bash(git ls-files:*), Bash(git ls-remote:*), Bash(git remote get-url:*), Bash(git add --:*), Bash(git commit -F:*), Bash(git commit --amend -F:*), Bash(git push -u origin:*), Bash(git config --get:*), Bash(gpgconf --kill gpg-agent), Bash(gh auth status:*), Bash(gh repo view:*), Bash(gh pr list:*), Bash(gh pr view:*), Bash(gh pr create:*), Bash(gh pr edit:*), Bash(gh issue list:*), Bash(gh issue view:*), Bash(gh label list:*), Bash(tools/editor/build.sh), Bash(tools/fonts/generate.sh), Bash(tools/tz/generate.sh), Bash(tools/flasher/build.sh:*), Bash(npm test), Bash(node --version), Bash(idf.py build), Bash(idf.py --version), Bash(python3 -m unittest:*), Bash(shellcheck:*), Bash(actionlint:*), Bash(gzip -9 -n -c editor/dist/index.html), Bash(wc -c), Bash(grep:*), Bash(mkdir -p .context/pr)
+allowed-tools: Read, Grep, Glob, Write, Bash(git status:*), Bash(git fetch:*), Bash(git log:*), Bash(git diff:*), Bash(git show:*), Bash(git rev-list:*), Bash(git rev-parse:*), Bash(git merge-base:*), Bash(git merge-tree:*), Bash(git branch --show-current), Bash(git branch -m:*), Bash(git switch -c:*), Bash(git ls-files:*), Bash(git ls-remote:*), Bash(git remote get-url:*), Bash(git add --:*), Bash(git commit -F:*), Bash(git commit --amend -F:*), Bash(git push -u origin:*), Bash(git config --get:*), Bash(gpgconf --kill gpg-agent), Bash(gh auth status:*), Bash(gh repo view:*), Bash(gh pr list:*), Bash(gh pr view:*), Bash(gh pr create:*), Bash(gh pr edit:*), Bash(gh issue list:*), Bash(gh issue view:*), Bash(gh label list:*), Bash(tools/editor/build.sh), Bash(tools/fonts/generate.sh), Bash(tools/tz/generate.sh), Bash(tools/flasher/build.sh:*), Bash(npm test), Bash(node --version), Bash(idf.py build), Bash(idf.py --version), Bash(python3 -m unittest:*), Bash(python3 tools/docs/check.py:*), Bash(python3 tools/docs/decisions_index.py:*), Bash(shellcheck:*), Bash(actionlint:*), Bash(gzip -9 -n -c editor/dist/index.html), Bash(wc -c), Bash(grep:*), Bash(mkdir -p .context/pr)
 ---
 
 # Open a pull request on Slate
 
-This skill restates the rules in [`CONTRIBUTING.md`](../../../CONTRIBUTING.md#commits-and-pull-requests) and [`docs/agent-workflow.md`](../../../docs/agent-workflow.md) §5–8 as steps. **Where this skill and `CONTRIBUTING.md` disagree, `CONTRIBUTING.md` wins**, and a rule change goes into both.
+This skill restates the rules in [`CONTRIBUTING.md`](../../../CONTRIBUTING.md#commits-and-pull-requests) and [`docs/guides/agent-workflow.md`](../../../docs/guides/agent-workflow.md) §5–8 as steps. **Where this skill and `CONTRIBUTING.md` disagree, `CONTRIBUTING.md` wins**, and a rule change goes into both.
 
 Claude Code reads this file from `.claude/skills/create-pr/`. Codex reads the same file through the symlink `.agents/skills/create-pr`, so there is one copy to keep current.
 
@@ -68,10 +68,10 @@ Then:
   3. the conversation;
   4. `gh issue list --repo mateuszsikora/slate --state open --search "<key terms from the change>"`, matched against what the diff does.
 
-  Then `gh issue view N --repo mateuszsikora/slate --comments` and read every comment: decisions are made in the comments, and the latest maintainer comment overrides the body (`docs/agent-workflow.md` §3).
+  Then `gh issue view N --repo mateuszsikora/slate --comments` and read every comment: decisions are made in the comments, and the latest maintainer comment overrides the body (`docs/guides/agent-workflow.md` §3).
 - **Never invent an issue number, and never ask the user to create an issue.** If none fits, the PR says so in its opening line ("No issue behind this one — …", as #192 did).
 - Note which "Done when" items of the issue this PR completes. All of them → `Closes #N`. Some → `Refs #N`, and the PR names what remains.
-- If [`docs/DESIGN.md`](../../../docs/DESIGN.md) governs the change, note the section. A change to the device API (§4, ADR-4), the configuration shape or an ADR in §1 needs an issue behind it. If there is none, flag it in "Left open".
+- If [`docs/DESIGN.md`](../../../docs/DESIGN.md) governs the change, note the section. A change to the device API (§4, ADR-4), the configuration shape or an ADR in [`docs/decisions/architecture.md`](../../../docs/decisions/architecture.md) needs an issue behind it. If there is none, flag it in "Left open".
 
 ## 3. Verify
 
@@ -92,17 +92,19 @@ Run what the change touches, from the repository root unless a command says othe
 | `tools/flasher/**`, `tools/ota/manifest.py`, `flasher/**`, `firmware/partitions.csv` | After the release build: `tools/flasher/build.sh 0.0.0-ci firmware/build-release` | The manifest offsets check passes; `flasher/dist/manifest.json` is written. |
 | `*.sh` | `shellcheck <file>` | No findings in changed lines. |
 | `.github/workflows/**` | `actionlint` | Clean. The real run is the PR's own CI. |
-| Markdown | Check every relative link and `#anchor` you added or touched; `grep -rn` for other places that state what you changed | No dead link; no older text left contradicting the new one (the #194 lesson). |
+| Any change | `python3 tools/docs/check.py`, on the branch as it will be pushed, rebased on or merged with the current `main` | `docs-check: … each with the documentation it needs`. Otherwise update each document it names, per `AGENTS.md`, "Documentation contract", and run it again. |
+| `tools/docs/**` | `python3 -m unittest discover -s tools/docs -p 'test_*.py'` | `OK`. |
+| Markdown | The documentation check covers links, anchors and paths. `grep -rn` for other places that state what you changed | No older text left contradicting the new one (the #194 lesson). |
 | A new library, font or seeded asset in the firmware image | Check `THIRD_PARTY_NOTICES.md` and `LICENSES/` | An entry plus the licence text, in this PR. |
 | A spike (`spike:`) | `docs/spikes/s<n>.md` | The written answer with measured numbers. |
 
 Traps specific to this repository:
 
-- **A clean checkout cannot build the firmware.** The fonts (`firmware/components/slate_theme/assets/`) and the editor bundle (`editor/dist/index.html`) are generated and gitignored. If either is missing, run `tools/fonts/generate.sh` and `tools/editor/build.sh` first. Otherwise the firmware build fails with an error that does not name the cause.
+- **A clean checkout cannot build the firmware.** The fonts (`firmware/components/slate_theme/assets/`) and the editor bundle (`editor/dist/index.html`) are generated and gitignored. If either is missing, run `tools/fonts/generate.sh` and `tools/editor/build.sh` first; the firmware build stops and names the script.
 - **`idf.py` is not on `PATH`** until `export.sh` is sourced. `command not found` means the check was not run; it does not mean the check passed.
 - **A stale `firmware/sdkconfig`** makes a `sdkconfig.defaults` change silently do nothing, because ESP-IDF reads the defaults only when no `sdkconfig` exists. Delete `firmware/sdkconfig` (gitignored) and rebuild.
 - **`-DSLATE_<X>_SELFTEST=` with an empty value does not turn a self-test off.** Components test `if(DEFINED …)`, the CMake cache keeps the definition, and the "production" image goes on running tests at every boot. The same cache makes self-tests pile up: building `ONKYO` and then `TUYA` in one directory gives an image with both, and its `0 failure(s)` no longer speaks for one component. Build each self-test in its own `build-selftest-<x>/`, never in `build/`. To check: `grep SELFTEST firmware/build/CMakeCache.txt`.
-- **CI compiles only 12 of the 18 self-tests.** `ONKYO`, `SHELLY`, `TUYA`, `STORE`, `TIME` and `OTA_ROLLBACK` are in no CI build. If the change touches one of those components, compile its self-test locally.
+- **CI compiles only 13 of the 18 self-tests.** `ONKYO`, `SHELLY`, `STORE`, `TIME` and `OTA_ROLLBACK` are in no CI build. If the change touches one of those components, compile its self-test locally.
 - **`npm run check` is only the type-check half.** It passes on a change that breaks the bundle or exceeds the 400 KB budget, and the budget is enforced only by the firmware build (`firmware/cmake/gzip.cmake`).
 - **`npm test` needs Node 24** (`node --version`). The tests are TypeScript run by `node --test`.
 - **Green CI is not verification of firmware behaviour.** It proves the image links.
@@ -120,6 +122,7 @@ The PR is **incomplete** when any of these hold:
 - `firmware/dependencies.lock` was rewritten and not committed;
 - a new dependency in the image has no `THIRD_PARTY_NOTICES.md` entry or no licence text;
 - a spike PR has no numbers in `docs/spikes/s<n>.md`.
+- a decision the PR adds to `docs/decisions/` has no number in its `Status:` line, because the number it needs is this PR's own. Open the PR as a draft, put its number in, run `python3 tools/docs/decisions_index.py`, commit, push, and tell the user it can be marked ready.
 
 **Not** a signal: a firmware change that nobody ran on a panel. The maintainer verifies it on hardware. The PR opens ready, and "How this was verified" says in plain words that it was not run on a panel and what was run instead.
 
@@ -169,6 +172,8 @@ Closes #<n>      (or Refs #<n>; omit the line when there is no issue)
 
 ## 7. Push
 
+If anything changed since step 3, run `python3 tools/docs/check.py` again first; push only when it passes, or when the PR opens as a draft that says it does not.
+
 ```bash
 git push -u origin <branch>
 ```
@@ -204,6 +209,10 @@ Closes #<n>      (or Refs #<n> and what remains; or "No issue behind this one �
 
 <The exact commands from step 3 and what they printed: test counts, sizes, `selftest: 0 failure(s)`, log excerpts in fenced blocks. Then, plainly, what was not verified. "Not run on a panel" belongs here when it is true.>
 
+## Documentation
+
+<The template's checkboxes, ticked only where true: the documentation check passed (quote its last line), the documents that now say what is true and what each gained, removed behaviour removed from them, or why no behaviour changed. Delete the lines that do not apply.>
+
 ## Left open
 
 <For a draft: what is missing, first. Then out-of-scope work with its issue number, follow-ups, deviations from DESIGN.md, and anything a reviewer should check rather than trust. "Nothing." is a fine answer.>
@@ -226,6 +235,7 @@ Closes #<n>      (or Refs #<n> and what remains; or "No issue behind this one �
 - [ ] Every commit in range follows step 6: format, imperative mood, body wrapped at 72, why rather than what, `Closes`/`Refs` last.
 - [ ] Someone who never saw this conversation understands the PR.
 - [ ] Every verification claim was run in this session, and what was not run is stated.
+- [ ] `python3 tools/docs/check.py` passed on the branch as pushed, and the Documentation section names the documents that changed.
 - [ ] `Closes` only if the issue is fully done; otherwise `Refs`. No invented issue.
 - [ ] Applicable contracts are met: notices and licence, lock committed, spike numbers.
 - [ ] No `Co-Authored-By` naming a tool, and no "Generated with" line, in the commits or the body.
@@ -276,7 +286,7 @@ gh api -X POST repos/mateuszsikora/slate/issues/<N>/labels -f 'labels[]=<label>'
 
 Do not change a ready PR to a draft, or the reverse, without telling the user.
 
-**A `Refs` PR on a claimed issue.** If the PR says `Refs #N` and the issue carries `in-progress` for this work, release the claim: `gh issue edit N --repo mateuszsikora/slate --remove-label in-progress --remove-assignee @me`. Then comment on the issue with the PR link and what remains. The issue stays open after the merge, so nobody else would ever remove the label or the assignment, and either one keeps agents off the issue. While the PR is open, it keeps other agents off the issue (`docs/agent-workflow.md` §2). A `Closes` PR needs nothing: the issue closes on merge.
+**A `Refs` PR on a claimed issue.** If the PR says `Refs #N` and the issue carries `in-progress` for this work, release the claim: `gh issue edit N --repo mateuszsikora/slate --remove-label in-progress --remove-assignee @me`. Then comment on the issue with the PR link and what remains. The issue stays open after the merge, so nobody else would ever remove the label or the assignment, and either one keeps agents off the issue. While the PR is open, it keeps other agents off the issue (`docs/guides/agent-workflow.md` §2). A `Closes` PR needs nothing: the issue closes on merge.
 
 ## 10. Report
 

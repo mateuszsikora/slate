@@ -111,20 +111,24 @@ esp_err_t slate_direct_dispatch(uint32_t id, const slate_direct_action_t *action
 #ifdef SLATE_DIRECT_SELFTEST
 
 /**
- * @brief Exercise §5.4's whole round trip on the device, before a tile exists.
+ * @brief Check the direct provider's status changes and its refusals of bad
+ * actions on the device.
  *
  * Development verifier for #74, called by main only when built with
- * `-DSLATE_DIRECT_SELFTEST=1`. The end-to-end sentence in that issue's done-when
- * needs the UI runtime (#20) and the light component (#22) to supply the tap;
- * this drives everything on the transport side of them — the real loopback HTTP
- * route with the real token, every refusal, attachment and `provider_busy`,
- * dispatch, both `action_result` directions, and the status transitions — and
- * logs PASS/FAIL per case. ESP_FAIL if any case failed.
+ * `-DSLATE_DIRECT_SELFTEST=1`. It binds a fixture resource set and checks the
+ * status transitions (consumer attachment, station loss and recovery, and the
+ * stale and fresh state that follow them), the immediate failure of a bus
+ * action with no consumer, and the refusal of an action without a resource or
+ * with an invalid value type. It also arms one demonstration action that a
+ * consumer receives two seconds after attaching, and logs PASS/FAIL per case.
+ * ESP_FAIL if any case failed.
  *
- * It leaves its fixture resources bound, because nothing binds a resource until
- * #19 parses a configuration and an external `curl` needs something to publish
- * to. That is the whole reason this knob exists rather than a host test, and it
- * goes away with #19 and #20.
+ * It binds its fixture resources in place of a configuration, but main starts
+ * the UI right after it, and slate_ui_init() replaces the whole binding set
+ * with the stored configuration's, so on a panel whose UI starts the fixture
+ * does not outlive boot. To publish from an external `curl` or tools/direct,
+ * bind the resources through the public configuration API; this knob remains
+ * for the component-level checks above.
  */
 esp_err_t slate_direct_selftest(void);
 

@@ -9,7 +9,7 @@ config SLATE_BACKLIGHT_PWM
         acted on at 0 — which is what docs/CONFIGURATION.md documents.
 
         Turn it on only after bridging the backlight testpad to a free GPIO, as
-        described in docs/backlight-dimming.md. The expander output stays the
+        described in docs/guides/backlight-dimming.md. The expander output stays the
         enable in both builds; this option adds an LEDC channel that carries the
         level. On an unmodified board a firmware built with it behaves exactly
         like one built without it, because the pin drives nothing.
@@ -21,7 +21,7 @@ config SLATE_BACKLIGHT_PWM_GPIO
     range 0 48
     help
         The installer chooses this pin, so there is no default that is right for
-        everyone; 16 is the one the recipe in docs/backlight-dimming.md reaches
+        everyone; 16 is the one the recipe in docs/guides/backlight-dimming.md reaches
         through the RS485 jack.
 
         The pins this board has already spent are refused at bring-up with a log

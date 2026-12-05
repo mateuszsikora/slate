@@ -173,8 +173,8 @@ while [[ ${SECONDS} -lt ${deadline} ]]; do
         exit 0
     fi
     # Answering with the old version means the image was written but something
-    # sent the panel back to it — which is what #12's rollback will look like
-    # from here once it exists.
+    # sent the panel back to it — which is what a rollback looks like from
+    # here.
     echo "panel came back running ${running}, not ${uploaded}" >&2
     exit 1
 done

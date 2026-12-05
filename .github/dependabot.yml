@@ -47,13 +47,14 @@ updates:
   # the paragraph below is why.
   #
   # react and react-dom are grouped apart from the rest, because
-  # THIRD_PARTY_NOTICES.md:157 names their versions in its heading: a bump to
-  # either is an edit to that file as well, nothing in CI catches a missed one,
-  # and "bump the editor group with 5 updates" is not a title that tells anybody
-  # to look. "bump the react group" is. Their own group carries no update-types
-  # on purpose — react-dom declares `peerDependencies: {react: ^19.2.8}`, so a
-  # React major has to move both in one commit or move neither, and the group is
-  # a pull request about React either way.
+  # THIRD_PARTY_NOTICES.md names their versions in its React heading: a bump to
+  # either is an edit to that file as well, CI's documentation check asks for a
+  # document to change but never reads the version in it, and "bump the editor
+  # group with 5 updates" is not a title that tells anybody to look. "bump the
+  # react group" is. Their own group carries no update-types on purpose —
+  # react-dom declares a peer range on its own React version, so a React major
+  # has to move both in one commit or move neither, and the group is a pull
+  # request about React either way.
   #
   # Everything else in the tree is a build tool or a type definition and appears
   # in no notice. Except scheduler, which is in that same heading — it is

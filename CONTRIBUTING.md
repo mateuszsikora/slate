@@ -9,12 +9,12 @@ panel to prove it may wait until there is one in front of the maintainer.
 
 Everything below assumes you have one fix or one small feature. If you are a
 coding agent working the milestone backlog, the document you want is
-[`docs/agent-workflow.md`](docs/agent-workflow.md) — issue claiming, the
-`in-progress` label, milestone order. It is an appendix to this file rather than
-a replacement for it. On verification the two agree, including about hardware
-you cannot reach; they diverge on one rule, which is that §7 there requires
-signed commits — see the paragraph on that below, which is what governs a
-contributed pull request.
+[`docs/guides/agent-workflow.md`](docs/guides/agent-workflow.md) — issue
+claiming, the `in-progress` label, milestone order. It is an appendix to this
+file rather than a replacement for it. On verification the two agree, including
+about hardware you cannot reach; they diverge on one rule, which is that §7
+there requires signed commits — see the paragraph on that below, which is what
+governs a contributed pull request.
 
 ## Before you write code
 
@@ -33,17 +33,19 @@ documented trades that look like findings and are not.
 **A bug fix needs no permission.** Send it. A new component, a new provider, a
 new endpoint or anything that changes the shape of the configuration document is
 worth an issue first, because those are governed by
-[`docs/DESIGN.md`](docs/DESIGN.md) and the answer may be that the design already
-decided against it. That is a cheaper conversation before the code than after.
+[`docs/DESIGN.md`](docs/DESIGN.md) and the [decisions](docs/decisions/README.md),
+and the answer may be that it was already decided against. That is a cheaper
+conversation before the code than after.
 
 Two things constrain what can land, and neither is a matter of taste:
 
-- **The architecture decisions in [§1 of the design
-  document](docs/DESIGN.md#1-architecture-decisions)** — no layout is hardcoded,
-  components are semantic rather than primitive, the browser talks only to the
-  device, the device API is a public contract, there is no second renderer,
-  assets are compiled in. A change that contradicts one of these is not a bad
-  patch, but it is a design conversation, and it happens in an issue.
+- **The architecture decisions in
+  [`docs/decisions/architecture.md`](docs/decisions/architecture.md)** — no
+  layout is hardcoded, components are semantic rather than primitive, the
+  browser talks only to the device, the device API is a public contract, there
+  is no second renderer, assets are compiled in. A change that contradicts one
+  of these is not a bad patch, but it is a design conversation, and it happens
+  in an issue.
 - **One board.** The Waveshare ESP32-S3-Touch-LCD-7 with the
   ESP32-S3-WROOM-1-N16R8 module. Support for a second display is not a small
   patch here and there is nothing to verify it on.
@@ -53,35 +55,12 @@ so in the issue rather than silently following the issue.
 
 ## Build it before you change it
 
-The full instructions are in [README §Building from
-source](README.md#building-from-source). The part that catches everybody is
-that **a clean checkout cannot build the firmware**: the LVGL fonts and the
-editor bundle are generated rather than committed — nobody can review a
-megabyte of generated C or a minified bundle in a diff — and the firmware build
-fails without them in a way that does not explain itself. In order:
-
-```bash
-tools/fonts/generate.sh          # → firmware/components/slate_theme/assets/
-tools/editor/build.sh            # → editor/dist/index.html
-cd firmware && idf.py build      # → firmware/build/slate.bin
-```
-
-You need **ESP-IDF v5.5.5** — the version CI pins and every flash-size number
-in the design document was measured on — and **Node.js 24**. Also **Python 3**,
-which ESP-IDF installs for you but the scripts in `tools/` use on their own
-account, the font generator on the first line above among them. If a
-configuration change has no effect, delete `firmware/sdkconfig` and build again:
-it is generated and gitignored, `firmware/sdkconfig.defaults` is the file under
-version control, and ESP-IDF reads the defaults only when no `sdkconfig` exists.
-
-Working on the editor needs no ESP-IDF. It does need a panel to talk to, because
-ADR-5 leaves nothing else to develop against: `SLATE_DEVICE=192.168.1.42 npm run
-dev` in `editor/` serves the editor from your machine and proxies `/api` to that
-address. What CI runs is `tools/editor/build.sh` and then `npm test` in
-`editor/`, and neither needs a panel — `npm run check` is only the type-checking
-half of the build, so a change that type-checks but breaks the bundle or pushes
-it past the 400 KB gzipped budget the design document sets for it (§10) passes
-locally and fails there.
+The [development guide](docs/guides/development.md) has the toolchains, the
+build and its variants, and working on the editor against a panel. The part
+that catches everybody is that **a clean checkout cannot build the firmware**:
+the fonts and the editor bundle are generated rather than committed, and the
+firmware build fails without them in a way that does not explain itself. The
+guide's "Generated inputs" is the order to run things in.
 
 ## Verifying, and what to do when you cannot
 
@@ -96,9 +75,11 @@ So the bar depends on what you touched:
 - **Documentation and the host-side tools in `tools/`** — no panel involved. Run
   it, say what you ran.
 - **The editor** — verified in a browser. `tools/editor/build.sh` and `npm test`
-  run anywhere, and for a change that is only shape or logic they are the whole
-  story; anything that renders device data wants the dev proxy pointed at a
-  panel, which puts that half under the paragraph below.
+  run anywhere (every suite and what it needs is in the
+  [testing guide](docs/guides/testing.md)), and for a change that is only shape
+  or logic they are the whole story; anything that renders device data wants
+  the dev proxy pointed at a panel, which puts that half under the paragraph
+  below.
 - **Firmware** — verified by flashing a panel and watching it. The first flash
   is over a cable; after that, `SLATE_TOKEN=<credential> tools/ota/upload.sh
   <address>` posts your build over WiFi and waits for the panel to come back, so
@@ -169,10 +150,19 @@ density. Where there is none yet, ESP-IDF conventions for firmware and standard
 React/TypeScript conventions for the editor.
 
 The [pull request template](.github/PULL_REQUEST_TEMPLATE.md) asks for what
-changed and why, how it was verified, and what is left open. "Nothing" is a fine
-answer to the last one; a blank second one is not. The title follows the commit
-format, and for a one-commit pull request it is that commit's subject. Write the
-body without line breaks inside a paragraph; GitHub wraps it.
+changed and why, how it was verified, its documentation, and what is left open.
+"Nothing" is a fine answer to the last one; a blank second one is not. The title
+follows the commit format, and for a one-commit pull request it is that commit's
+subject. Write the body without line breaks inside a paragraph; GitHub wraps it.
+
+**A change that alters behaviour updates its documentation in the same pull
+request,** and removing behaviour removes its documentation. The table in
+[`AGENTS.md`](AGENTS.md#documentation-contract) says which document owns which
+code, the [documentation guide](docs/guides/documentation.md) how to write it,
+and `python3 tools/docs/check.py` checks it, locally and in CI. In review, a
+behaviour change without its documentation is a Major finding. The check proves
+only that a document changed, so review also checks that what the document says
+is true of the code.
 
 Open the pull request ready for review when it is as finished as you can make
 it. A firmware change you could not run on a panel is finished if the
@@ -202,8 +192,8 @@ Dependabot's, `in-progress` and `decision` belong to issues, and
 
 Claude Code and Codex open pull requests here with the `create-pr` skill in
 [`.claude/skills/create-pr/`](.claude/skills/create-pr/SKILL.md), which restates
-this section. Codex finds it through the `.agents/skills/create-pr` symlink. Where the two disagree, this file wins, and a rule change goes
-into both.
+this section. Codex finds it through the `.agents/skills/create-pr` symlink.
+Where the two disagree, this file wins, and a rule change goes into both.
 
 **Do not commit secrets.** Tokens live in NVS on the device and belong in no
 file here. Nothing about a home network's SSID, addresses or Home Assistant

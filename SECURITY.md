@@ -48,15 +48,19 @@ triage, so this list exists to save both.
   it and never returns it, but it cannot narrow it. The README asks for a
   dedicated `system-users` account for exactly this reason.
 - **The Tuya provider is a cloud dependency, and it is optional.** While it is
-  configured the panel sends signed HTTPS requests to the Tuya OpenAPI every
-  five seconds. The region, Access ID, Access Secret and account UID live in
+  configured and a dashboard binds at least one Tuya device, the panel sends
+  signed HTTPS requests to the Tuya OpenAPI every five seconds; with nothing
+  bound it calls the cloud only to refresh the picker's device list and to test
+  credentials. The region, Access ID, Access Secret and account UID live in
   NVS and are validated before they replace working ones. Authenticated reads
   return only configuration state, region, and UID; the Access ID and Access
   Secret are never returned. Browser-to-panel setup still uses Slate's plain
-  LAN HTTP API, while panel-to-Tuya traffic uses verified HTTPS. A Tuya outage or an expired cloud plan
-  stalls only that provider's tiles and reports its status as an error; it
-  opens no inbound path, exposes nothing the Tuya cloud does not already hold,
-  and a panel that never configures Tuya never sends it a byte.
+  LAN HTTP API, while panel-to-Tuya traffic uses verified HTTPS. A Tuya outage
+  or an expired cloud plan stalls only that provider's tiles and reports its
+  status, `offline` for a cloud it cannot reach and `error` for refused
+  credentials or an expired plan; it opens no inbound path, exposes nothing the
+  Tuya cloud does not already hold, and a panel that never configures Tuya
+  never sends it a byte.
 
 The short form: an attacker with a foothold on the LAN, or with a radio in range
 of a panel in setup mode, is *outside* this threat model. Slate does not claim to

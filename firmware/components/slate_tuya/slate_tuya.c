@@ -191,8 +191,11 @@ static volatile bool s_network_up;
  * fails anywhere — a malformed body, rejected credentials, an unreachable
  * cloud — therefore leaves it, and everything keyed on it, untouched, and a
  * request that succeeds always moves it after the store already holds what
- * it names. Reading the store and this counter under the same lock is what
- * keeps a reader from pairing a new epoch with old credentials.
+ * it names. The one failure that moves it is a DELETE whose erase removed
+ * some fields and not others: no usable set is stored any more, so
+ * run_clear() commits the change and still answers store_failed. Reading
+ * the store and this counter under the same lock is what keeps a reader from
+ * pairing a new epoch with old credentials.
  */
 static _Atomic uint32_t s_intent_epoch;
 static _Atomic uint32_t s_credentials_epoch;
@@ -2040,8 +2043,8 @@ esp_err_t slate_tuya_start(void)
  * What only this component can verify without a cloud: the resource-id split
  * (the map module selects the reading; this component decides which resource
  * asked for it), the seam fixtures through the live store registration, and
- * the status the store holds. The DP vocabulary itself is slate_tuya_map's
- * host test.
+ * the status the store holds. The DP vocabulary itself is checked by
+ * slate_tuya_map_selftest(), which this runs first.
  */
 esp_err_t slate_tuya_selftest(void)
 {

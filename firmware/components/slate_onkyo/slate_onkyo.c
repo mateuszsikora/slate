@@ -64,8 +64,9 @@ static const char *TAG = "slate_onkyo";
  * A connect that long would be worse than slow. The task is not in `select()`
  * or reading its queue while it runs, so an unplugged receiver would deafen the
  * adapter to a tap meant for a working one, and to everything the working one
- * pushed meanwhile. Hence the non-blocking connect below: the attempt joins the
- * `select()` the loop already performs, and this number becomes true.
+ * pushed meanwhile. Hence the non-blocking connect below: connect_device()
+ * waits for it in a `select()` of its own, bounded by this number, so once
+ * getaddrinfo() has returned an attempt holds the loop for at most this long.
  */
 #define CONNECT_TIMEOUT_MS 2000
 #define BACKOFF_MIN_MS     2000

@@ -9,6 +9,6 @@
 #
 # This says what CI compiles, not what Slate ships. Turning the modification on
 # for real is a decision made per board, in firmware/sdkconfig — see
-# docs/backlight-dimming.md.
+# docs/guides/backlight-dimming.md.
 
 CONFIG_SLATE_BACKLIGHT_PWM=y

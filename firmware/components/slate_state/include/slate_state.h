@@ -358,11 +358,11 @@ typedef union {
  * @brief One complete normalized snapshot (§5.2).
  *
  * "A complete snapshot replaces the previous one." There is no partial variant
- * on purpose: §5.2 permits diffs "between an adapter and the store" as an
- * internal matter of the adapter, and the moment the store accepted one it
- * would owe every component a rule about which fields a missing field means to
- * keep. The HA adapter expands its compressed diffs against its own last known
- * entity (§5.6) and publishes the result.
+ * on purpose: §5.2 keeps diffs inside the adapter whose upstream sends them,
+ * and the moment the store accepted one it would owe every component a rule
+ * about which fields a missing field means to keep. The HA adapter expands its
+ * compressed diffs against its own last known entity (§5.6) and publishes the
+ * result.
  *
  * `provider` is not a member: it is an argument to slate_state_publish(),
  * because §5.4's endpoint fixes it to `direct` rather than letting the body
@@ -650,7 +650,7 @@ void slate_state_set_publish_observer(slate_state_publish_observer_fn observer, 
  * @brief Copy the current value of one binding. ESP_ERR_NOT_FOUND if unbound.
  *
  * Always a complete current value, never a diff: §5.2 requires the store to
- * expose one whatever the adapter handed it.
+ * expose one, and it accepts nothing else from an adapter.
  */
 esp_err_t slate_state_get(const char *provider, const char *resource, slate_resource_t *out);
 

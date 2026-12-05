@@ -43,17 +43,18 @@ idf_component_register(
 #                              there is a wrong number rather than a crash.
 #   -DSLATE_TUYA_SELFTEST=1    check the `/humidity` resource split, the
 #                              category table the picker's catalog depends on,
-#                              and the binding handover against fixtures. The
-#                              DP mapping itself is exercised on the host by
-#                              the module's own test; this covers the seam
-#                              around it. Needs no device, no network and no
-#                              credentials.
+#                              the binding handover and the DP mapping against
+#                              fixtures; these fixtures are the only test the
+#                              DP mapping has. Needs no device, no network and
+#                              no credentials.
 #   -DSLATE_CONFIG_API_SELFTEST=1
 #                              check that only the exact transient query can
 #                              select RAM-only replacement semantics. It does
 #                              not write flash.
 #   -DSLATE_HA_SELFTEST=1      exercise WebSocket URL/backoff rules, compressed
-#                              entity diffs, and light/sensor/scene normalization.
+#                              entity diffs, light/cover/sensor/binary_sensor/
+#                              scene normalization, and the service-call mapping
+#                              and result correlation.
 #   -DSLATE_DISPLAY_SELFTEST=1 build §9's setup card from the longest SSID §9.2
 #                              allows and check its rows do not run into each
 #                              other. Declines while a real setup card is up.

@@ -46,8 +46,9 @@
  * #12 needs to know this: an interrupted flash is not a spare image to fall
  * back to.
  *
- * `pending_verify` is unreachable until #12 turns rollback on, and is then
- * what an upload gets while the running image is still unverified.
+ * `pending_verify` is what an upload gets while the running image is still
+ * unverified: rollback is on, and ESP-IDF refuses to write a new image until
+ * the running one has been marked valid.
  *
  *
  * BOOT HEALTH BOUNDARY

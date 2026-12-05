@@ -13,9 +13,9 @@
 #
 #   SLATE_API_KEY=... tools/direct/publish.sh 192.168.1.42
 #
-#   {"resource":"living-room","kind":"light","name":"Living room",
+#   {"resource":"living-room","kind":"light","name":"Living room","area":"Downstairs",
 #    "available":true,"state":{"power":"on","brightness":62},
-#    "capabilities":{"toggle":true,"set_brightness":{"min":0,"max":100}}}
+#    "capabilities":{"toggle":true,"set_power":true,"set_brightness":{"min":0,"max":100}}}
 #
 # This is half of the round trip. `agent.py` beside it is the other half: it
 # attaches over the WebSocket, answers the `action` frames a tap produces, and

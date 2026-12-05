@@ -4,7 +4,7 @@ Instructions for a coding agent picking up work on Slate. Follow them in order.
 
 If you were asked to set up a panel rather than to change Slate's code, this is not the document you want either: [`agent-setup.md`](agent-setup.md) is the runbook for taking a board from a cable to a published dashboard, and it touches nothing in the repository.
 
-If you are a person with a change to send, this is not the document you want — most of what follows is about working a backlog in milestone order, which you have no reason to do. [`CONTRIBUTING.md`](../CONTRIBUTING.md) is the front door, and it covers the same ground on scope, verification and commit shape that §§5–8 here do.
+If you are a person with a change to send, this is not the document you want — most of what follows is about working a backlog in milestone order, which you have no reason to do. [`CONTRIBUTING.md`](../../CONTRIBUTING.md) is the front door, and it covers the same ground on scope, verification and commit shape that §§5–8 here do.
 
 Everything you write that lands on GitHub — issue comments, branch names, commit messages, PR titles and bodies — is in **English**.
 
@@ -82,7 +82,7 @@ Proceed without asking when the design document already answers the question.
 
 - Branch from `main`: `git checkout -b <type>/<issue-number>-<short-slug>`, e.g. `feat/12-dev-ota-upload`.
 - Match the surrounding code: same naming, same error handling, same comment density. Where there is no surrounding code yet, follow ESP-IDF conventions for firmware and standard React/TypeScript conventions for the editor.
-- Respect the architecture decisions in §1 of the design document. In particular: no layout is hardcoded (ADR-1), components are semantic not primitive (ADR-2), the browser talks only to the device (ADR-3), the device API is a public contract (ADR-4), there is no second renderer (ADR-5), assets are compiled in (ADR-6).
+- Respect the architecture decisions in [`docs/decisions/architecture.md`](../decisions/architecture.md). In particular: no layout is hardcoded (ADR-1), components are semantic not primitive (ADR-2), the browser talks only to the device (ADR-3), the device API is a public contract (ADR-4), there is no second renderer (ADR-5), assets are compiled in (ADR-6).
 - Keep the diff scoped to the issue. Unrelated cleanups belong in a separate issue.
 - Do not commit secrets. Tokens live in NVS on the device, never in the repository.
 
@@ -92,7 +92,7 @@ Do not open a PR on work you could have verified and did not.
 
 - Build cleanly: `idf.py build` for firmware, the project build script for the editor.
 - Exercise the change the way the issue's "Done when" describes it. For firmware that means flashing (over `curl` once development OTA exists) and observing real behaviour on the panel — not just a successful compile.
-- If you cannot verify because the hardware is not reachable, say so explicitly in the PR body. Do not describe unverified work as working. The PR still opens: the maintainer verifies firmware on hardware before merging ([`CONTRIBUTING.md`](../CONTRIBUTING.md#commits-and-pull-requests)).
+- If you cannot verify because the hardware is not reachable, say so explicitly in the PR body. Do not describe unverified work as working. The PR still opens: the maintainer verifies firmware on hardware before merging ([`CONTRIBUTING.md`](../../CONTRIBUTING.md#commits-and-pull-requests)).
 
 ## 7. Commit
 
@@ -118,7 +118,7 @@ Types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `spike`, with no scop
 
 ## 8. Open a pull request
 
-With Claude Code or Codex, open it with the `create-pr` skill ([`.claude/skills/create-pr/SKILL.md`](../.claude/skills/create-pr/SKILL.md)), which applies this section and the pull request rules in [`CONTRIBUTING.md`](../CONTRIBUTING.md#commits-and-pull-requests); where they disagree, `CONTRIBUTING.md` wins. By hand:
+With Claude Code or Codex, open it with the `create-pr` skill ([`.claude/skills/create-pr/SKILL.md`](../../.claude/skills/create-pr/SKILL.md)), which applies this section and the pull request rules in [`CONTRIBUTING.md`](../../CONTRIBUTING.md#commits-and-pull-requests); where they disagree, `CONTRIBUTING.md` wins. By hand:
 
 ```bash
 gh pr create --base main --title "<type>: <summary>" --body "..."
@@ -129,6 +129,7 @@ The body contains:
 - `Closes #<issue-number>`, or `Refs #<issue-number>` and what remains when the PR does only part of the issue.
 - What changed and why, in prose.
 - **How this was verified** — the actual commands run and what was observed. If the panel was involved, say what appeared on the screen.
+- **Documentation** — the template's checkboxes: `python3 tools/docs/check.py` passes, and which documents now say what is true, or why nothing needed one. The contract is in [`AGENTS.md`](../../AGENTS.md#documentation-contract).
 - Anything left open, any deviation from the design document, and any decision a reviewer should sanity-check.
 - For a spike issue (M0), the written answer belongs in `docs/spikes/s<n>.md` in the same PR, with the measured numbers. A spike PR without numbers is not done.
 

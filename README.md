@@ -38,7 +38,7 @@ cloud.
   [Updating](#updating) · [Security](#security)
 - [Configuration reference](docs/CONFIGURATION.md) ·
   [Device API reference](docs/API.md) · [Design document](docs/DESIGN.md) ·
-  [Agent setup runbook](docs/agent-setup.md)
+  [Agent setup runbook](docs/guides/agent-setup.md)
 
 ## Project status
 
@@ -56,7 +56,7 @@ document](docs/DESIGN.md):
   as specified; a night brightness of 20 % lights the panel exactly as brightly
   as 100 % does. Smooth dimming needs a wire soldered to a testpad and a build
   option that names the pin it went to — both optional, both in
-  [`docs/backlight-dimming.md`](docs/backlight-dimming.md).
+  [`docs/guides/backlight-dimming.md`](docs/guides/backlight-dimming.md).
 - **M6 — done.** The web editor, served from the device, with the provider and
   resource pickers, JSON import/export, and a second theme.
 - **M7 — done.** First-run setup, optional administrator PIN protection, clear
@@ -123,9 +123,9 @@ and the `.elf` and `.map` that a crash report from that image is read against.
 
 ### From source
 
-Building takes ESP-IDF and two asset generators, and is described in
-[Building from source](#building-from-source) at the end of this file. It is the
-path for running a change of your own; installing a release needs none of it.
+Building takes ESP-IDF and two asset generators, and is described in the
+[development guide](docs/guides/development.md). It is the path for running a
+change of your own; installing a release needs none of it.
 
 ### By asking a coding agent
 
@@ -133,7 +133,7 @@ Every step from here to a dashboard on the wall is an API call, so all of it can
 be handed to an agent instead: *the board is plugged into USB, here is the
 repository and a token for my Home Assistant, set me up a dashboard with a light
 and a temperature on it.*
-[`docs/agent-setup.md`](docs/agent-setup.md) is the runbook that request lands
+[`docs/guides/agent-setup.md`](docs/guides/agent-setup.md) is the runbook that request lands
 in — the phases in order, the condition that ends each one, what the agent must
 ask you rather than guess, and the two places it needs your permission before
 acting. Worth reading first if you intend to use it, because one of those places
@@ -181,9 +181,10 @@ factory-reset gesture; there is no irreplaceable recovery token to preserve.
 ## Building a dashboard
 
 The editor is served by the panel itself at `http://<address>/`: drag components
-onto the grid, bind each to a resource its provider offers, and publish. While
-you are dragging, the panel previews the change in RAM; the publish button is
-what writes flash. Export and import are a plain JSON file, which is how a
+onto the grid, bind each to a resource its provider offers, and publish. After
+you select **Preview**, the panel shows each change from RAM; until then, once
+there is a change, the editor reads `Preview is paused. Enter preview mode to update the panel.` The
+publish button is what writes flash. Export and import are a plain JSON file, which is how a
 layout survives a reflash or moves to a second panel.
 
 The document behind the editor is the format described in
@@ -305,14 +306,14 @@ not wait to be asked: turn the volume knob on the front panel and the tile on
 the wall follows it. The panel holds the connection open and listens.
 
 ```json
-{"id": "t1", "type": "light", "pos": [0, 0], "size": [2, 2],
+{"id": "t1", "type": "light", "pos": [0, 0], "size": [2, 1],
  "binding": {"provider": "onkyo", "resource": "192.168.1.60/main"},
  "label": "Onkyo", "icon": "volume-high"}
 ```
 
-`main` is the receiver — power, and volume on the 2×2 tile's slider. `input`
-shows the selected source, `input:<code>` is a scene that selects one, and
-`mute` toggles. The codes are the receiver's own: `2b` NET, `24` FM, `23` CD,
+`main` is the receiver — volume on a 2×1 tile's slider, and power on a second,
+1×1 `light` tile bound to the same `main`. `input` shows the selected source,
+`input:<code>` is a scene that selects one, and `mute` toggles. The codes are the receiver's own: `2b` NET, `24` FM, `23` CD,
 `2e` Bluetooth, `20` TV/Tape. Put five of them on a 4×1 scene bar and that is
 the input selector.
 
@@ -326,8 +327,10 @@ Full reference: [`docs/API.md`](docs/API.md#the-onkyo-provider).
 
 The provider for devices that live in the Tuya or Smart Life app and offer
 nothing useful on the LAN. The panel talks to the official Tuya cloud — signed
-HTTPS requests every five seconds — and the cloud talks to the devices, so
-nothing else has to be running. The cloud hop is the honest cost: it is the one
+HTTPS requests every five seconds while a dashboard binds at least one Tuya
+device, otherwise only to refresh the picker's device list and to test
+credentials — and the cloud talks to the devices, so nothing else has to be
+running. The cloud hop is the honest cost: it is the one
 provider whose traffic leaves the local network, and it works only while the
 Tuya cloud and the cloud project's quota do. The free IoT Core trial a hobby
 project runs on expires; when it does, the provider reports `error` and only
@@ -351,8 +354,9 @@ than an address:
 ```
 
 Lights answer toggle, on/off, brightness and color temperature; covers answer
-open, stop, close and position; temperature, humidity and power sensors are
-read-only. A temperature-and-humidity sensor is two resources, the bare device
+open, close and position, and advertise stop, but a panel tile never sees a
+Tuya cover moving, so its stop button cannot be tapped and a 1×1 cover tile does
+not react to a tap; temperature, humidity and power sensors are read-only. A temperature-and-humidity sensor is two resources, the bare device
 id and `<id>/humidity`. Devices in other categories do not appear in the
 picker at all.
 
@@ -412,7 +416,10 @@ The host can be an address, `slate-<mac6>.local`, or a full URL, and the image
 defaults to `firmware/build/slate.bin` — pass a downloaded `slate-<version>.bin`
 instead to install a release. The script waits for the panel to come back and
 compares the version it reports against the version that was uploaded, so a
-successful exit means the image booted rather than merely uploaded. A freshly
+successful exit means the image booted rather than merely uploaded. When the new
+image reports the same version string as the one it replaced, or the panel's
+answer carried no version, the script still exits 0 but that proves only that
+the panel came back, and it prints a `note:` saying so. A freshly
 installed image that panics or never answers is rolled back to the previous one
 by the bootloader.
 
@@ -477,72 +484,11 @@ like, and the private channel one goes to instead of a public issue.
 
 ## Building from source
 
-You need:
-
-- **ESP-IDF v5.5.5.** This is the version CI pins
-  (`.github/workflows/ci.yml`) and the version every flash-size number in the
-  design document was measured on. Install it with Espressif's
-  [getting-started guide](https://docs.espressif.com/projects/esp-idf/en/v5.5.5/esp32s3/get-started/),
-  then `. $HOME/esp/esp-idf/export.sh` in the shell you build from.
-- **Node.js 24**, for the two asset generators below. Python 3 is used by the
-  font generator as well, and ESP-IDF installs one anyway. Neither is needed on
-  the device or after the build.
-
-Two kinds of build input are generated rather than committed: the LVGL fonts
-(~1.1 MB of C per revision) and the editor bundle (a few hundred KB of minified
-JavaScript). Nobody can review either in a diff, so neither is in git — which
-means **a clean checkout cannot build the firmware until both have been
-generated**. The firmware build fails without them, and the failure does not
-explain itself. Run all three commands in this order:
-
-```bash
-tools/fonts/generate.sh          # → firmware/components/slate_theme/assets/
-tools/editor/build.sh            # → editor/dist/index.html
-cd firmware && idf.py build      # → firmware/build/slate.bin
-```
-
-The first two need network access on their first run: `generate.sh` downloads
-pinned releases of Inter and Material Design Icons and verifies their SHA-256,
-and `build.sh` runs `npm ci`. Both are quick and both are idempotent — re-run
-them after changing `tools/fonts/icons.txt` or anything under `editor/src`.
-
-`idf.py build` ends by printing the image size against the 6 MB application
-slot. Note that `firmware/sdkconfig` is generated and gitignored:
-`firmware/sdkconfig.defaults` is the file under version control, and ESP-IDF
-reads it only when no `sdkconfig` exists yet. If a configuration change seems to
-have no effect, delete `firmware/sdkconfig` and build again.
-
-### The first flash, over a cable
-
-A blank device has no network, so there is no other way in:
-
-```bash
-cd firmware
-idf.py -p /dev/cu.usbmodem<...> flash monitor   # macOS
-idf.py -p /dev/ttyACM0 flash monitor            # Linux
-```
-
-`monitor` is optional but worth having the first time: the boot log prints the
-device name, the address once WiFi is up, and whether the configuration
-partition survived. Leave it with `Ctrl-]`. Everything after this is
-[an update over WiFi](#updating).
-
-### The flashing page
-
-`flasher/` is the browser installer, and `tools/flasher/build.sh` assembles it
-against a build directory:
-
-```bash
-tools/flasher/build.sh 1.0.0 firmware/build
-python3 -m http.server --directory flasher/dist
-```
-
-The offsets in the manifest it writes come out of the build's own
-`flash_project_args` and are checked back against `firmware/partitions.csv`, so
-the page cannot drift away from the table. Serving it from `localhost` is enough
-for a browser to allow Web Serial; anywhere else it needs HTTPS.
-`.github/workflows/release.yml` is the same two commands on a tag, plus the
-GitHub Release and the Pages deployment.
+Building takes ESP-IDF v5.5.5, Node.js 24 and Python 3, and two generated inputs
+that a clean checkout does not have. The steps, the build variants, the first
+flash over a cable and the flashing page are in the
+[development guide](docs/guides/development.md); how to test what you built is
+in the [testing guide](docs/guides/testing.md).
 
 ## Enclosures
 
@@ -565,7 +511,7 @@ Anything that gets fitted here joins the list.
   grid, components, settings, validation errors.
 - [`docs/API.md`](docs/API.md) — the device API and the direct provider,
   endpoint by endpoint.
-- [`docs/backlight-dimming.md`](docs/backlight-dimming.md) — why a brightness
+- [`docs/guides/backlight-dimming.md`](docs/guides/backlight-dimming.md) — why a brightness
   percentage is on or off on a stock board, and the optional modification that
   makes it a level.
 - [`docs/DESIGN.md`](docs/DESIGN.md) — the architecture decisions and the
@@ -577,10 +523,10 @@ Anything that gets fitted here joins the list.
   — a question about using Slate rather than a defect in it: whether it works
   on your board, how to bind something, why the panel raised its access point
   again. Answers are best-effort, and the marked one stays findable.
-- [`docs/agent-setup.md`](docs/agent-setup.md) — this file's install and first
+- [`docs/guides/agent-setup.md`](docs/guides/agent-setup.md) — this file's install and first
   run as a runbook for a coding agent doing the whole setup for you, from the
   cable to a published dashboard.
-- [`docs/agent-workflow.md`](docs/agent-workflow.md) — the same ground for a
+- [`docs/guides/agent-workflow.md`](docs/guides/agent-workflow.md) — the same ground for a
   coding agent working the milestone backlog, and only for one: claiming issues,
   the `in-progress` label, milestone order.
 - [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) — licenses and attribution

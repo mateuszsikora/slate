@@ -24,7 +24,8 @@ esp_err_t slate_ha_entities_prepare_subscription(void);
 /* Expand one subscribe_entities event and publish complete neutral snapshots. */
 esp_err_t slate_ha_entities_process_event(const cJSON *event);
 
-/* Normalize one object from HA's `get_states` result for the discovery catalog. */
+/* Normalize one object from HA's `get_states` result. Only the self-test calls
+ * it; the discovery catalog is assembled in the browser. */
 esp_err_t slate_ha_entities_normalize_full_state(const cJSON *state,
                                                  slate_resource_t *out);
 
