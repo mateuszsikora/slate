@@ -65,8 +65,10 @@ static const char *TAG = "slate_onkyo";
  * or reading its queue while it runs, so an unplugged receiver would deafen the
  * adapter to a tap meant for a working one, and to everything the working one
  * pushed meanwhile. Hence the non-blocking connect below: connect_device()
- * waits for it in a `select()` of its own, bounded by this number, so once
- * getaddrinfo() has returned an attempt holds the loop for at most this long.
+ * starts it and returns, service_sockets() waits for it in the same `select()`
+ * as the connected receivers, and an attempt still unanswered after this long
+ * is given up. Only getaddrinfo() runs inline, which for an address is no wait
+ * at all.
  */
 #define CONNECT_TIMEOUT_MS 2000
 #define BACKOFF_MIN_MS     2000
@@ -100,6 +102,12 @@ typedef enum {
 typedef struct {
     char host[HOST_MAX + 1];
     int fd; /**< -1 while not connected */
+    /* A connect() in flight: `pending_fd` is meaningful only while `connecting`
+     * is set, so a zeroed device is one with nothing in flight. */
+    bool connecting;
+    int pending_fd;
+    int pending_flags;
+    int64_t connect_deadline_us;
     uint8_t rx[RX_MAX];
     size_t rx_len;
     int64_t retry_at_us;
@@ -498,6 +506,40 @@ static void disconnect(device_t *device, const char *why)
     device->retry_at_us = esp_timer_get_time() + (int64_t)device->backoff_ms * 1000;
 }
 
+/* The socket answered: make it the connection and ask the receiver what it is
+ * doing. Back to blocking, where `SO_SNDTIMEO` does apply and a read only
+ * happens once select() said so. */
+static void connect_finished(device_t *device, int fd, int flags)
+{
+    fcntl(fd, F_SETFL, flags);
+
+    device->attempted = true;
+    device->fd = fd;
+    device->rx_len = 0;
+    device->backoff_ms = 0;
+    device->refresh_at_us = esp_timer_get_time() + REFRESH_INTERVAL_US;
+    ESP_LOGI(TAG, "%s: connected", device->host);
+
+    /* Everything at once: a receiver in standby answers these, which is how a
+     * panel shows the right state before anybody presses anything. */
+    send_command(device, "PWRQSTN");
+    send_command(device, "MVLQSTN");
+    send_command(device, "AMTQSTN");
+    send_command(device, "SLIQSTN");
+}
+
+static void connect_abandon(device_t *device, const char *why)
+{
+    device->attempted = true;
+    if (device->connecting) {
+        close(device->pending_fd);
+        device->connecting = false;
+        device->pending_fd = -1;
+    }
+    disconnect(device, why);
+}
+
+/* Start an attempt and return: the answer is service_sockets()'s to collect. */
 static void connect_device(device_t *device)
 {
     struct addrinfo hints = {.ai_family = AF_INET, .ai_socktype = SOCK_STREAM};
@@ -521,52 +563,44 @@ static void connect_device(device_t *device)
     setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
 
     /* Non-blocking for the attempt only: a connect this task cannot bound is a
-     * task that stops answering taps. Restored to blocking afterwards, where
-     * `SO_SNDTIMEO` does apply and a read only happens once select() said so. */
+     * task that stops answering taps. */
     int flags = fcntl(fd, F_GETFL, 0);
     fcntl(fd, F_SETFL, flags | O_NONBLOCK);
 
-    device->attempted = true;
+    /* `attempted` is set when the attempt is decided, not when it starts: a
+     * receiver still answering its first SYN is `connecting`, not `error`. */
     int result = connect(fd, found->ai_addr, found->ai_addrlen);
     freeaddrinfo(found);
-    if (result != 0 && errno == EINPROGRESS) {
-        fd_set writable;
-        FD_ZERO(&writable);
-        FD_SET(fd, &writable);
-        int ready = select(fd + 1, NULL, &writable, NULL, &timeout);
-        if (ready <= 0) {
-            close(fd);
-            disconnect(device, ready == 0 ? "did not answer in time" : strerror(errno));
-            return;
-        }
-        int pending = 0;
-        socklen_t length = sizeof(pending);
-        if (getsockopt(fd, SOL_SOCKET, SO_ERROR, &pending, &length) != 0 || pending != 0) {
-            close(fd);
-            disconnect(device, pending != 0 ? strerror(pending) : "refused the connection");
-            return;
-        }
-        result = 0;
-    }
-    if (result != 0) {
-        close(fd);
-        disconnect(device, strerror(errno));
+    if (result == 0) {
+        connect_finished(device, fd, flags);
         return;
     }
-    fcntl(fd, F_SETFL, flags);
+    if (errno != EINPROGRESS) {
+        int error = errno;
+        device->attempted = true;
+        close(fd);
+        disconnect(device, strerror(error));
+        return;
+    }
+    device->connecting = true;
+    device->pending_fd = fd;
+    device->pending_flags = flags;
+    device->connect_deadline_us = esp_timer_get_time() + (int64_t)CONNECT_TIMEOUT_MS * 1000;
+}
 
-    device->fd = fd;
-    device->rx_len = 0;
-    device->backoff_ms = 0;
-    device->refresh_at_us = esp_timer_get_time() + REFRESH_INTERVAL_US;
-    ESP_LOGI(TAG, "%s: connected", device->host);
-
-    /* Everything at once: a receiver in standby answers these, which is how a
-     * panel shows the right state before anybody presses anything. */
-    send_command(device, "PWRQSTN");
-    send_command(device, "MVLQSTN");
-    send_command(device, "AMTQSTN");
-    send_command(device, "SLIQSTN");
+/* select() said the attempt is over, one way or the other. */
+static void connect_answered(device_t *device)
+{
+    int fd = device->pending_fd;
+    int pending = 0;
+    socklen_t length = sizeof(pending);
+    if (getsockopt(fd, SOL_SOCKET, SO_ERROR, &pending, &length) != 0 || pending != 0) {
+        connect_abandon(device, pending != 0 ? strerror(pending) : "refused the connection");
+        return;
+    }
+    device->connecting = false;
+    device->pending_fd = -1;
+    connect_finished(device, fd, device->pending_flags);
 }
 
 /* --- Commands ------------------------------------------------------------- */
@@ -733,8 +767,9 @@ static bool adopt_pending(void)
             if (strcmp(s_devices[o].host, devices[d].host) != 0) {
                 continue;
             }
-            devices[d] = s_devices[o]; /* the socket included */
-            s_devices[o].fd = -1;      /* so the sweep below does not close it */
+            devices[d] = s_devices[o];        /* the socket included */
+            s_devices[o].fd = -1;             /* so the sweep below does not close it */
+            s_devices[o].connecting = false;  /* nor an attempt still in flight */
             break;
         }
     }
@@ -742,6 +777,9 @@ static bool adopt_pending(void)
         if (s_devices[o].fd >= 0) {
             ESP_LOGI(TAG, "%s: no longer bound", s_devices[o].host);
             close(s_devices[o].fd);
+        }
+        if (s_devices[o].connecting) {
+            close(s_devices[o].pending_fd);
         }
     }
 
@@ -764,13 +802,21 @@ static bool adopt_pending(void)
 static void service_sockets(void)
 {
     fd_set readable;
+    fd_set writable;
     FD_ZERO(&readable);
+    FD_ZERO(&writable);
     int highest = -1;
     for (size_t i = 0; i < s_device_count; i++) {
         if (s_devices[i].fd >= 0) {
             FD_SET(s_devices[i].fd, &readable);
             if (s_devices[i].fd > highest) {
                 highest = s_devices[i].fd;
+            }
+        }
+        if (s_devices[i].connecting) {
+            FD_SET(s_devices[i].pending_fd, &writable);
+            if (s_devices[i].pending_fd > highest) {
+                highest = s_devices[i].pending_fd;
             }
         }
     }
@@ -782,7 +828,23 @@ static void service_sockets(void)
         vTaskDelay(pdMS_TO_TICKS(SELECT_TIMEOUT_MS));
         return;
     }
-    if (select(highest + 1, &readable, NULL, NULL, &timeout) <= 0) {
+    int ready = select(highest + 1, &readable, &writable, NULL, &timeout);
+
+    /* Attempts first, and whether or not select() saw anything: the deadline is
+     * what bounds an attempt nobody answers. */
+    int64_t now = esp_timer_get_time();
+    for (size_t i = 0; i < s_device_count; i++) {
+        device_t *device = &s_devices[i];
+        if (!device->connecting) {
+            continue;
+        }
+        if (ready > 0 && FD_ISSET(device->pending_fd, &writable)) {
+            connect_answered(device);
+        } else if (now >= device->connect_deadline_us) {
+            connect_abandon(device, "did not answer in time");
+        }
+    }
+    if (ready <= 0) {
         return;
     }
 
@@ -835,10 +897,11 @@ static void connection_task(void *arg)
         for (size_t i = 0; i < s_device_count && s_network_up; i++) {
             device_t *device = &s_devices[i];
             if (device->fd < 0) {
-                /* Only when nothing is waiting: connect() blocks, and a tap
-                 * meant for a receiver that is up must not queue behind one
-                 * that is not. */
-                if (now >= device->retry_at_us && uxQueueMessagesWaiting(s_commands) == 0) {
+                /* Only when nothing is waiting: getaddrinfo() can block on a
+                 * name, and a tap meant for a receiver that is up must not
+                 * queue behind one that is not. */
+                if (!device->connecting && now >= device->retry_at_us &&
+                    uxQueueMessagesWaiting(s_commands) == 0) {
                     connect_device(device);
                     if (device->fd >= 0) {
                         update_status();
