@@ -9,7 +9,7 @@ For anyone who changes code here and has to say how it was verified. It lists ev
 | Editor | `npm test` in `editor/` | Node.js 24. No panel. | yes, in the `editor` job |
 | External API reference client | `python3 -m unittest discover -s tools/direct -p 'test_*.py'` | Python 3 | no |
 | Documentation check | `python3 -m unittest discover -s tools/docs -p 'test_*.py'` | Python 3 and git | yes, the `docs` job |
-| Firmware self-tests | a self-test build, flashed, and its boot log read | ESP-IDF and a panel | compiled only, 12 of 18 |
+| Firmware self-tests | a self-test build, flashed, and its boot log read | ESP-IDF and a panel | compiled only, 13 of 18 |
 | Milestone acceptance | the procedure in [m1-exit-test.md](../m1-exit-test.md) | a panel | no |
 
 ## Editor tests
@@ -21,7 +21,7 @@ For anyone who changes code here and has to say how it was verified. It lists ev
 | `bar.test.ts` | system bar geometry and bound bar items (`src/lib/bar.ts`) | |
 | `ha.test.ts` | the Home Assistant entity picker (`src/lib/ha.ts`) | `firmware/components/slate_ha/slate_ha_entities.c` and `docs/CONFIGURATION.md`: the `binary_sensor` phrasings and `device_class` icons the document lists must be exactly the firmware's |
 | `settings.test.ts` | timezone selection (`src/lib/settings.ts`) | `firmware/components/slate_time/slate_time_zones.inc`: the editor's list must be exactly the firmware's |
-| `tuya.test.ts` | the Tuya catalog and provider states (`src/lib/api.ts`, `src/lib/providers.ts`) | |
+| `tuya.test.ts` | the Tuya catalog, provider states and the picker's polling of a loading catalog (`src/lib/api.ts`, `src/lib/providers.ts`) | |
 | `update.test.ts` | the firmware update panel's wording and progress | `firmware/components/slate_update/slate_update.c`: every failure it can report must have a sentence |
 
 ## Python tests
@@ -46,6 +46,6 @@ Three traps, each of which has cost a measurement:
 
 - **An empty value does not turn a self-test off.** The components test `if(DEFINED SLATE_<X>_SELFTEST)`, so `-DSLATE_<X>_SELFTEST=` leaves it defined, CMake's cache keeps it, and the image goes on running tests at every boot. Never build a self-test in `build/`; `grep SELFTEST firmware/build/CMakeCache.txt` shows whether one is there.
 - **Self-tests pile up in a shared directory.** Building one flag and then another in the same directory gives an image with both, and its summary no longer speaks for one component. One directory per flag.
-- **CI compiles 12 of the 18.** The `firmware (development)` job compiles the self-tests its workflow lists; `SLATE_ONKYO_SELFTEST`, `SLATE_SHELLY_SELFTEST`, `SLATE_TUYA_SELFTEST`, `SLATE_STORE_SELFTEST`, `SLATE_TIME_SELFTEST` and `SLATE_OTA_ROLLBACK_SELFTEST` are in no CI build. Compiling is all CI does with any of them: none runs without a panel.
+- **CI compiles 13 of the 18.** The `firmware (development)` job compiles the self-tests its workflow lists; `SLATE_ONKYO_SELFTEST`, `SLATE_SHELLY_SELFTEST`, `SLATE_STORE_SELFTEST`, `SLATE_TIME_SELFTEST` and `SLATE_OTA_ROLLBACK_SELFTEST` are in no CI build. Compiling is all CI does with any of them: none runs without a panel.
 
 Put the panel back on a build without self-tests when you are done.

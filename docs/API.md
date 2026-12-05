@@ -251,7 +251,7 @@ vocabulary below. It is the bounded runtime store: Home Assistant contains only
 entities referenced by the active dashboard, `direct` contains only bound
 resources published since boot, and `shelly` contains what the poller last read
 from the devices the dashboard names. `tuya` is the exception: it returns the
-cloud account's whole mappable device list for the picker, cached for a minute,
+cloud account's mappable device list, up to 256 entries, for the picker, cached for a minute,
 because that list is the only place a device's app name exists. The editor
 obtains the full HA picker catalog through `/ha/catalog`, assembles it in
 browser memory once, shares the cache between tile pickers and refreshes it in
@@ -927,7 +927,9 @@ The picker catalog is `GET /resources?provider=tuya`:
 backoff. A stale refresh remains `loading` while retaining the last complete
 resource list. `ready` may legitimately contain an empty list. `error` keeps a
 previous complete list when one exists, never a partial replacement, and lets
-the picker offer an explicit retry.
+the picker offer an explicit retry. A `ready` list leaves out a device whose
+specification the cloud refuses for that device alone or that does not map,
+and stops at 256 entries.
 
 A catalog entry carries what the device list knows — id, kind, the app's name
 — and a placeholder state, not a live reading: the device list carries no data

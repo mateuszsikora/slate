@@ -33,7 +33,7 @@ TODO(maintainer): which of these messages a project in a different region's data
 ## Replace or disconnect the account
 
 - **Replace:** with an account connected, the secret field is labelled **New Access Secret** and the button **Test and replace**. Enter all three fields again and select it. The new credentials are tested in the same way and replace the old ones only if the test succeeds.
-- **Disconnect:** select **Disconnect** and confirm `Disconnect Tuya and remove its stored credentials?`. The panel stops talking to Tuya at once and erases the credentials; the card says `Tuya disconnected.` Tiles bound to Tuya devices stay on the dashboard, dimmed.
+- **Disconnect:** select **Disconnect** and confirm `Disconnect Tuya and remove its stored credentials?`. The panel erases the credentials and stops talking to Tuya at once; the card says `Tuya disconnected.` Tiles bound to Tuya devices stay on the dashboard, dimmed.
 
 A factory reset of the panel also erases the Tuya credentials.
 
@@ -44,7 +44,7 @@ A factory reset of the panel also erases the Tuya credentials.
 3. Pick the device from the list. Each entry shows the name from the app, then `No area · <device id>`. Use **Search resources** to filter by name or id; the list shows at most 80 matches.
 4. Publish the dashboard.
 
-There is no **Resource ID** field for Tuya: a Tuya device can only be chosen from the list. The list shows only devices the panel can use and only those that fit the tile's type. It is read from the Tuya cloud and kept for a minute; on the first opening the editor waits while the panel builds it.
+There is no **Resource ID** field for Tuya: a Tuya device can only be chosen from the list. The list shows only devices the panel can use and only those that fit the tile's type. A device the cloud will not describe is left out, and an account with more than 256 entries shows the first 256. The list is read from the Tuya cloud and kept for a minute; on the first opening the editor waits up to a minute while the panel builds it.
 
 What each kind of device becomes:
 
@@ -64,10 +64,10 @@ What each kind of device becomes:
 
 ### On the panel
 
-- **Normal operation.** The panel asks the cloud for each bound device's state in turn, then waits five seconds before the next round, so a change made in the app or at the device appears after that. A tap is sent ahead of the next round, and the device is read again as soon as the cloud accepts the command.
+- **Normal operation.** The panel asks the cloud for each bound device's state in turn, then waits five seconds before the next round, so a change made in the app or at the device appears after that. Taps are sent in the order you made them, ahead of the next round, and the device is read again as soon as the cloud accepts the command.
 - **A tile that shows `tuya:<device id>`** has never received a reading: the panel is still starting, the account is not connected, the device is no longer in the linked app account, or it is a kind the panel cannot use.
 - **A dimmed tile** keeps its last reading and is shown as stale or unavailable: the panel cannot reach the cloud, the cloud refuses the credentials or the project's plan, the account was disconnected, or that one device stopped answering. It comes back by itself once the cloud answers again.
-- **A tap that fails** puts the tile back as it was. A tap fails when the cloud does not accept it within three seconds or when the panel is off Wi-Fi. A 1×1 light tile the panel has not read yet shows `tuya:<device id>` and cannot be tapped, so nothing is sent and nothing is put back.
+- **A tap that fails** puts the tile back as it was. A tap fails when the cloud does not accept it within three seconds, when the panel is off Wi-Fi, or when the panel is not signed in to the cloud at that moment, which the next round repairs. A failed tap does not change the provider's status. A 1×1 light tile the panel has not read yet shows `tuya:<device id>` and cannot be tapped, so nothing is sent and nothing is put back.
 - **The system bar.** On a dashboard without a configured system bar, the bar reads `PROVIDERS ONLINE` while everything is fine and names a provider with bound tiles that is not, for example `TUYA OFFLINE`, `TUYA ERROR`, `TUYA CONNECTING` or `TUYA DEGRADED`. A configured `badge` item for Tuya without its own `label` reads `tuya`.
 
 Right after the panel starts, Tuya can show as offline until the panel's clock has synchronised, because the cloud refuses requests with a wrong time.
@@ -92,9 +92,9 @@ If the card cannot read the settings it says `Tuya settings could not be loaded.
 
 | Message | Means |
 |---|---|
-| `Loading resources…` | the panel is reading the device list from the cloud |
+| `Loading devices from the Tuya cloud… This can take up to a minute on an account with many devices.` | the panel is reading the device list from the cloud |
 | `Showing saved resources while the Tuya catalog refreshes…` | the list is older than a minute; the old one is shown until the new one is ready |
-| `The Tuya catalog is still loading. Try again in a moment.` | the list was not ready after about eight seconds; select **Retry** |
+| `The Tuya catalog is still loading. Try again in a moment.` | the list was not ready after a minute; select **Retry** |
 | `The Tuya catalog refresh failed.` | the cloud refused or did not answer; select **Retry**. The last complete list, if any, is still shown |
 | `No supported Tuya resources were found.` | the account has no device the panel can use |
 | `No matching supported <type> resources.` | nothing in the list fits the tile's type or the search |
@@ -108,13 +108,14 @@ If the card cannot read the settings it says `Tuya settings could not be loaded.
 |---|---|
 | `Tuya rejected those credentials.` | the Access ID and Access Secret do not match, or the cloud refused the token |
 | `Tuya cloud subscription or quota problem — check iot.tuya.com.` | the project's plan or an API subscription is missing, expired or used up, or the cloud denied permission |
-| `Could not reach the Tuya cloud.` | the panel could not reach or understand the cloud, the cloud refused with an error other than the two above, the account's device list is too large for the panel to read, or the UID contains a character other than letters, digits, `-`, `_`, `.` and `~` |
+| `Could not reach the Tuya cloud.` | the panel could not reach or understand the cloud, the cloud refused with an error other than the two above, or the account's device list is too large for the panel to read |
+| `The app account UID is the ID shown on iot.tuya.com under the linked app account, not an e-mail address.` | the UID contains a character other than letters, digits, `-`, `_`, `.` and `~` |
 | `Check the four fields.` | a field is empty or too long |
 | `Panel busy — try again.` | another Tuya change is already being processed |
 | `The panel stopped answering while testing the connection.` | the panel did not answer within 25 seconds |
-| `Tuya could not be configured (<code>).` | anything else, for example `stale_configuration` when another change was made at the same time |
+| `Tuya could not be configured (<code>).` | anything else, for example `stale_configuration` when another change was made after this one and before it was stored; the newer change wins |
 
-If disconnecting fails the card says `Tuya could not be disconnected. (<code>)`, or `The panel did not answer.`
+If disconnecting fails the card says `Tuya could not be disconnected. (<code>)`, or `The panel did not answer.` After `store_failed` some credential fields can remain on the panel even when Tuya already shows as `unconfigured`; select **Disconnect** again while the card still offers it, or connect an account, which replaces all four fields.
 
 ## See also
 

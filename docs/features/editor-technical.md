@@ -50,7 +50,7 @@ Every edit replaces `draft` immutably through `changeDraft()`, which sets `dirty
 - **System bar**: `editor/src/lib/bar.ts`. `barErrors()` phrases the panel's bar rules (`BAR_SLOT_COUNT` of 12, `BAR_BOUND_MIN_SPAN` of 2 for `sensor`, `light` and `cover` items, no `scene`) for `BarEditor` to list. It does not block publishing. `retype()` keeps geometry when an item changes type, drops the fields the new type has no meaning for, and gives a newly bound item a span of at least two slots (a wider one is kept, up to 12) and a slot that keeps it inside the bar; a non-integer span or slot, NaN included, becomes 2 or 0 first. This is [invariant 9](../invariants.md). `firstFreeSlot()` finds space for `Add item`.
 - **Settings**: `editor/src/lib/settings.ts`. `withTimezone()` replaces or deletes `settings.timezone` and copies every other key of `settings` unchanged ([invariant 7](../invariants.md)); `SettingsDialog` offers exactly `TIMEZONES` ([invariant 6](../invariants.md)).
 - **Pages**: `createDashboard()` starts `{schema: 1, theme: <first of info.themes, else midnight>, home_page: "home"}` with one page `home`; `addPage()` adds `page-<n>`; `Workspace` refuses to delete the last page.
-- **Resources**: `ResourcePicker` (`editor/src/ui/ResourcePicker.tsx`) serves both the inspector and bound bar items. It loads `DeviceClient.resources(provider)` whenever the provider changes, filters by the component kinds the consumer can render, by area and by a search string, and shows at most 80 results. For `tuya` it polls again after 0.5, 1, 2 and 4 s while the catalog is `loading` or `empty`. For `ha`, `resources()` goes through the staged catalog in `lib/ha.ts`; for every other provider it reads `GET /resources?provider=<id>` through `normalizeResourceCatalog()`, which treats a missing `catalog_state` as `ready` and throws `malformed_catalog` for anything else that is not one of the four states ([invariant 12](../invariants.md)).
+- **Resources**: `ResourcePicker` (`editor/src/ui/ResourcePicker.tsx`) serves both the inspector and bound bar items. It loads `DeviceClient.resources(provider)` whenever the provider changes, filters by the component kinds the consumer can render, by area and by a search string, and shows at most 80 results. For `tuya` it asks again while the catalog is `loading` or `empty`, after the waits `catalogPollDelay()` in `lib/providers.ts` gives (0.5 s, 1 s, then every 2 s), for up to `CATALOG_LOADING_LIMIT_MS` (60 s); any other provider is asked once. For `ha`, `resources()` goes through the staged catalog in `lib/ha.ts`; for every other provider it reads `GET /resources?provider=<id>` through `normalizeResourceCatalog()`, which treats a missing `catalog_state` as `ready` and throws `malformed_catalog` for anything else that is not one of the four states ([invariant 12](../invariants.md)).
 
 ### Sending a draft
 
@@ -114,7 +114,7 @@ Every request goes to `/api/v1` on the page's origin (`ClientOptions.origin`, em
 ### Other modules
 
 - `DeviceSocket(origin, token, handlers)` with `start()`, `stop()` and `setMode(mode)`; `SocketHandlers` has `onState`, `onStatus`, `onLog` and `onReloaded`. `ConnectionState` is `connecting`, `online`, `offline` or `unauthorized`.
-- `editor/src/lib/providers.ts`: `providerLabel(id)` names `direct` `External API`, `ha` `Home Assistant` and `tuya` `Tuya`, and any other id as itself; `providerReason(reason)` phrases a Tuya provider reason.
+- `editor/src/lib/providers.ts`: `providerLabel(id)` names `direct` `External API`, `ha` `Home Assistant` and `tuya` `Tuya`, and any other id as itself; `providerReason(reason)` phrases a Tuya provider reason; `catalogPollDelay(attempt, elapsedMs)` gives the picker's next wait while a Tuya catalog is loading, or `null` once `CATALOG_LOADING_LIMIT_MS` is spent.
 - `editor/src/ui/`: `TopBar`, `Workspace` (which lays out `BarEditor`, `ComponentLibrary`, `DashboardGrid`, `Inspector` and `ConfigTransfer`), `DevicePanel`, `LogPanel`, `SettingsDialog`, `IntegrationsDialog`, `Unlock` and `Unreachable`. The library hands a component to the grid as drag data of type `application/x-slate-component`.
 
 ### Commands
@@ -137,6 +137,7 @@ In `editor/`: `npm run dev` (Vite's development server), `npm run build` (type c
 | `PING_INTERVAL_MS` | 20000 | `lib/socket.ts` | client ping, inside the panel's 60 s edit-mode window |
 | `AUTH_TIMEOUT_MS` | 6000 | `lib/socket.ts` | give up on a socket that has not authenticated |
 | `STATUS_POLL_MS` | 30000 | `App.tsx` | `GET /status` poll |
+| `CATALOG_LOADING_LIMIT_MS` | 60000 | `lib/providers.ts` | how long the picker keeps asking while a Tuya catalog is `loading` or `empty` |
 | `LOG_LIMIT` | 400 | `App.tsx` | log lines kept in the browser |
 | (inline) | 300 ms | `App.tsx` | preview debounce |
 | (inline) | 5000 ms, 4000 ms | `App.tsx`, `lib/discovery.ts` | wait before probing the mDNS name, and the probe's timeout |
@@ -226,7 +227,7 @@ Resource picker, from `ResourcePicker.tsx`:
 | `The <Provider> catalog is unavailable (<code>).` | any other `ApiError`, `malformed_catalog` included |
 | `The <Provider> catalog could not be loaded.` | an error that is not an `ApiError` |
 | `The <Provider> catalog refresh failed.` | `catalog_state` is `error` |
-| `The Tuya catalog is still loading. Try again in a moment.` | `catalog_state` still `loading` or `empty` after the last attempt: the fifth for `tuya`, the first for any other provider, whose message names Tuya all the same |
+| `The <Provider> catalog is still loading. Try again in a moment.` | `catalog_state` still `loading` or `empty` when the 60 s of polling are spent for `tuya`, or after the first answer for any other provider |
 | `No supported <Provider> resources were found.` | a `ready` catalog with no resources |
 | `No External API resources have published state yet. Type an ID above, publish the dashboard, then send that resource to the panel.` | nothing matches, provider `direct` |
 | `No matching <kind> resources. You can still type an ID above.` (`bindable` for several kinds; for `tuya`: `No matching supported <kind> resources.`) | nothing matches the filters |
@@ -241,7 +242,7 @@ Host tests run with `npm test` in `editor/` ([testing.md](../guides/testing.md#e
 
 - `editor/tests/bar.test.ts`: `firstFreeSlot()`, `barErrors()` and `retype()` in `lib/bar.ts`, including malformed geometry (NaN, huge spans). Enforces [invariant 9](../invariants.md).
 - `editor/tests/settings.test.ts`: `withTimezone()` and `timezoneFor()` in `lib/settings.ts`, and that `TIMEZONES` is exactly the firmware's `slate_time_zones.inc`. Enforces [invariants 6 and 7](../invariants.md).
-- `editor/tests/tuya.test.ts`: `normalizeResourceCatalog()` in `lib/api.ts` and `providerReason()` in `lib/providers.ts`. Enforces [invariant 12](../invariants.md).
+- `editor/tests/tuya.test.ts`: `normalizeResourceCatalog()` in `lib/api.ts`, and `providerReason()` and `catalogPollDelay()` in `lib/providers.ts`. Enforces [invariant 12](../invariants.md).
 - `editor/tests/ha.test.ts` and `editor/tests/update.test.ts` cover `lib/ha.ts` and `lib/update.ts`, which other documents own.
 
 CI's `editor` job runs `tools/editor/build.sh`, so a type error fails it, then `npm test`, then reports the gzipped size; the `firmware` jobs download its `editor` artifact and enforce the budget. `slate_editor` has no self-test, so CI compiles none for it.
