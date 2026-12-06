@@ -118,11 +118,13 @@ typedef struct {
      * "we have not been told", and §5.2 has no third value for a light — so
      * nothing is published until the receiver has answered once. */
     bool known;
-    /* Whether the receiver has answered on the connection it has now. The
-     * first answer on each connection is published even when it repeats what
-     * was cached, because the disconnect before it published the tiles as
-     * unavailable and nothing else would make them available again. */
-    bool answered;
+    /* Whether the receiver has told its power state on the connection it has
+     * now. Until then the cached state is from before the reconnect, and power
+     * is what a tap decides on (PWR00 or PWR01, and whether an input select
+     * has to switch the receiver on first), so the tiles stay unavailable.
+     * The first PWR on each connection is published even when it repeats the
+     * cached value, because nothing else would make the tiles available. */
+    bool power_answered;
     /* Whether a connection has ever been *tried*, which is what separates "not
      * yet" from "never going to". Without it every unreachable receiver reads
      * as `connecting` forever, and a mistyped address looks like one still in
@@ -260,7 +262,8 @@ static bool apply_message(device_t *device, const char *message)
 
     if (strncmp(command, "PWR", 3) == 0) {
         bool power = value[0] == '0' && value[1] == '1';
-        changed = !device->answered || device->power != power;
+        changed = !device->power_answered || device->power != power;
+        device->power_answered = true;
         device->power = power;
     } else if (strncmp(command, "MVL", 3) == 0) {
         char digits[3] = {value[0], value[1], '\0'};
@@ -269,16 +272,16 @@ static bool apply_message(device_t *device, const char *message)
         if (end == digits || level < 0 || level > 0xFF) {
             return false;
         }
-        changed = !device->answered || device->volume != (uint8_t)level;
+        changed = !device->known || device->volume != (uint8_t)level;
         device->volume = (uint8_t)level;
     } else if (strncmp(command, "AMT", 3) == 0) {
         bool muted = value[0] == '0' && value[1] == '1';
-        changed = !device->answered || device->muted != muted;
+        changed = !device->known || device->muted != muted;
         device->muted = muted;
     } else if (strncmp(command, "SLI", 3) == 0) {
         char code[3] = {(char)tolower((unsigned char)value[0]),
                         (char)tolower((unsigned char)value[1]), '\0'};
-        changed = !device->answered || strcmp(device->input, code) != 0;
+        changed = !device->known || strcmp(device->input, code) != 0;
         memcpy(device->input, code, sizeof(code));
     } else {
         /* A receiver volunteers plenty this adapter has no tile for — now
@@ -287,7 +290,6 @@ static bool apply_message(device_t *device, const char *message)
         return false;
     }
     device->known = true;
-    device->answered = true;
     return changed;
 }
 
@@ -406,8 +408,8 @@ static void publish_device(size_t device_index)
 {
     const device_t *device = &s_devices[device_index];
     /* Values cached from before a reconnect are not current until the
-     * receiver has answered on this connection. */
-    bool available = device->fd >= 0 && device->answered;
+     * receiver has told its power state on this connection. */
+    bool available = device->fd >= 0 && device->power_answered;
 
     for (size_t i = 0; i < s_entry_count; i++) {
         const entry_t *entry = &s_entries[i];
@@ -524,7 +526,7 @@ static void connect_finished(device_t *device, int fd, int flags)
     device->attempted = true;
     device->fd = fd;
     device->rx_len = 0;
-    device->answered = false;
+    device->power_answered = false;
     device->backoff_ms = 0;
     device->refresh_at_us = esp_timer_get_time() + REFRESH_INTERVAL_US;
     ESP_LOGI(TAG, "%s: connected", device->host);
@@ -1215,9 +1217,14 @@ esp_err_t slate_onkyo_selftest(void)
     CHECK(apply_message(&device, "!1MVL56") && device.volume == 0x56,
           "MVL is hexadecimal: 56 is 86, not fifty-six");
     CHECK(!apply_message(&device, "!1MVL56"), "the same value again changes nothing");
-    device.answered = false; /* what connect_finished() does on a reconnect */
-    CHECK(apply_message(&device, "!1MVL56"),
-          "the same value on a new connection is published, to make the tiles available");
+    CHECK(apply_message(&device, "!1PWR00") && device.power_answered,
+          "the first PWR answer is published");
+    CHECK(!apply_message(&device, "!1PWR00"), "the same PWR again changes nothing");
+    device.power_answered = false; /* what connect_finished() does on a reconnect */
+    CHECK(!apply_message(&device, "!1MVL56") && !device.power_answered,
+          "a repeated MVL on a new connection does not stand for the power state");
+    CHECK(apply_message(&device, "!1PWR00") && device.power_answered,
+          "the same PWR on a new connection is published, to make the tiles available");
     CHECK(apply_message(&device, "!1AMT01") && device.muted, "AMT01 mutes");
     CHECK(apply_message(&device, "!1SLI2B") && strcmp(device.input, "2b") == 0,
           "SLI carries the selector, normalised");
