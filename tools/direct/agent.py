@@ -72,6 +72,9 @@ STEADY_SESSION_S = 30.0
 # that another client, not its own old session, holds the attachment. Well past
 # the ~25 s the panel's TCP keep-alive takes to release a dead session.
 BUSY_GIVE_UP_S = 60.0
+# The first pause before the first snapshot is published again when it did not
+# reach the panel, doubling up to KEEPALIVE_S.
+PUBLISH_RETRY_S = 2.0
 
 
 class WebSocket:
@@ -266,8 +269,12 @@ class Cover:
         }
 
 
-def publish(base: str, token: str, snapshot: dict) -> None:
-    """§5.3's confirmation: the state update, not the acknowledgement."""
+def publish(base: str, token: str, snapshot: dict) -> bool:
+    """§5.3's confirmation: the state update, not the acknowledgement.
+
+    True when the panel answered, accepting the snapshot or refusing it; False
+    when the request never reached it, which is the case worth retrying.
+    """
     request = urllib.request.Request(
         f"{base}/api/v1/direct/state",
         data=json.dumps(snapshot).encode(),
@@ -280,9 +287,11 @@ def publish(base: str, token: str, snapshot: dict) -> None:
     except urllib.error.HTTPError as error:
         print(f"  publish refused: HTTP {error.code} {error.read().decode().strip()}", file=sys.stderr)
     except (urllib.error.URLError, OSError) as error:
-        # The next action publishes again; a missed one is not worth dying for.
+        # Not worth dying for: the caller publishes again.
         reason = getattr(error, "reason", error)
         print(f"  publish failed: {reason}", file=sys.stderr)
+        return False
+    return True
 
 
 class Fatal(Exception):
@@ -379,24 +388,46 @@ def serve(hostname: str, port: int, base: str, token: str, model, fail: bool) ->
     authenticated = False
     attached = False
     ping_sent: float | None = None  # when the unanswered ping went out
+    last_frame = time.monotonic()
+    # While the first snapshot has not reached the panel, when to try again.
+    # The tile refuses taps until it has a state, so no action would ever come
+    # along to publish it instead.
+    retry_at: float | None = None
+    retry_pause = PUBLISH_RETRY_S
     try:
         ws.send(json.dumps({"type": "auth", "token": token}))
         while True:
-            if ping_sent is None:
-                timeout = KEEPALIVE_S
+            now = time.monotonic()
+            # Checked before anything else is read, so a stream of other frames
+            # cannot stretch it, but only when nothing is waiting: a pong that
+            # arrived while the agent was busy still counts.
+            if (ping_sent is not None and now - ping_sent >= PONG_TIMEOUT_S
+                    and not ws.wait(0)):
+                # A send into a connection nobody is at the end of succeeds for
+                # minutes; the missing pong is what says so in seconds.
+                raise ConnectionError(
+                    f"the panel did not answer a ping within {PONG_TIMEOUT_S:.0f} s"
+                )
+            if ping_sent is not None:
+                due = ping_sent + PONG_TIMEOUT_S
             else:
-                timeout = max(0.0, PONG_TIMEOUT_S - (time.monotonic() - ping_sent))
-            if not ws.wait(timeout):
-                if ping_sent is not None:
-                    # A send into a connection nobody is at the end of succeeds
-                    # for minutes; the missing pong is what says so in seconds.
-                    raise ConnectionError(
-                        f"the panel did not answer a ping within {PONG_TIMEOUT_S:.0f} s"
-                    )
-                ws.ping()
-                ping_sent = time.monotonic()
+                due = last_frame + KEEPALIVE_S
+            if retry_at is not None:
+                due = min(due, retry_at)
+            if not ws.wait(max(0.0, due - now)):
+                now = time.monotonic()
+                if retry_at is not None and now >= retry_at:
+                    if publish(base, token, model.snapshot()):
+                        retry_at = None
+                    else:
+                        retry_pause = min(retry_pause * 2, KEEPALIVE_S)
+                        retry_at = time.monotonic() + retry_pause
+                elif ping_sent is None and now - last_frame >= KEEPALIVE_S:
+                    ws.ping()
+                    ping_sent = now
                 continue
             opcode, payload = ws.receive()
+            last_frame = time.monotonic()
             if opcode == PONG:
                 ping_sent = None
                 if authenticated and not attached:
@@ -405,7 +436,8 @@ def serve(hostname: str, port: int, base: str, token: str, model, fail: bool) ->
                     # would have arrived before this pong. Only now is the
                     # attachment this agent's, and the tile its to publish.
                     attached = True
-                    publish(base, token, model.snapshot())
+                    if not publish(base, token, model.snapshot()):
+                        retry_at = time.monotonic() + retry_pause
                 continue
             if opcode == PING:
                 # §4.2 keeps control ping/pong as a transport mechanism with no
@@ -487,7 +519,8 @@ def serve(hostname: str, port: int, base: str, token: str, model, fail: bool) ->
             if applied:
                 # The acknowledgement above says only that the request was
                 # taken. This is what confirms the tile (§5.3).
-                publish(base, token, model.snapshot())
+                if publish(base, token, model.snapshot()):
+                    retry_at = None
     except OSError as error:
         if not authenticated:
             raise

@@ -71,7 +71,7 @@ While it runs, the agent prints:
 | `action 42: toggle {} on living-room` | An action arrived: its id, its name, its parameters and its resource. |
 | `  published: HTTP 202 {"resource":"living-room"}` | The new state was accepted, which confirms the tap on the panel. |
 | `  publish refused: HTTP <status> <body>` | The new state was refused. The bodies are the ones in the `publish.sh` table. |
-| `  publish failed: <reason>` | The publication did not reach the panel. The agent keeps running and publishes again after the next action. |
+| `  publish failed: <reason>` | The publication did not reach the panel. The agent keeps running. If it was the first one, the tile still has no state and cannot be tapped, so the agent tries again after 2 seconds, doubling the pause up to 20 seconds, until one arrives; otherwise it publishes again after the next action. |
 | `  answered success:false — the tile reverts immediately (§5.3)` | `--fail` refused the action. |
 | `panel refused: provider_busy (another client is attached)` | Another client is already attached. On the first connection the agent exits with 1. After a dropped connection it can be the agent's own previous connection, which the panel lets go within about 25 seconds, so the agent prints `reconnecting in <n> s` and tries again. If the refusals go on for 60 seconds, another client holds the attachment: the agent prints `still refused after 60 s: another client holds the attachment` and exits with 1. |
 | `the panel rejected the token` | The key is wrong or has been revoked. Exits with 1. |

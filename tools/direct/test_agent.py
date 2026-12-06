@@ -49,13 +49,16 @@ class FakePanel:
     Each WebSocket session plays the next behaviour from `sessions`:
     `"serve"` attaches and stays open, `"close"` attaches and then closes the
     connection, `"busy"` refuses the attach with `provider_busy`, `"reject"`
-    answers the token with `auth_invalid`, and `"mute"` attaches and then stops
-    answering pings, like a panel that has left the network. Otherwise control
-    pings are answered with a pong, as esp_http_server does.
+    answers the token with `auth_invalid`, `"mute"` attaches and then stops
+    answering pings, like a panel that has left the network, and `"linger"`
+    attaches and closes a second later. Otherwise control pings are answered
+    with a pong, as esp_http_server does. The first `drop_publishes`
+    publications are cut off without an answer.
     """
 
-    def __init__(self, sessions):
+    def __init__(self, sessions, drop_publishes=0):
         self.sessions = list(sessions)
+        self.drop_publishes = drop_publishes
         self.events = []
         self.opened = 0
         self._lock = threading.Lock()
@@ -95,6 +98,12 @@ class FakePanel:
                 length = int(headers[b"content-length"])
                 while len(body) < length:
                     body += conn.recv(4096)
+                with self._lock:
+                    drop = self.drop_publishes > 0
+                    self.drop_publishes -= drop
+                if drop:
+                    self.record(("publish_dropped",))
+                    return
                 self.record(("publish", json.loads(body)["state"]))
                 conn.sendall(b"HTTP/1.1 202 Accepted\r\nContent-Length: 2\r\n"
                              b"Connection: close\r\n\r\n{}")
@@ -127,6 +136,8 @@ class FakePanel:
                 if attached and behaviour == "close":
                     conn.shutdown(socket.SHUT_RDWR)
                     return
+                if attached and behaviour == "linger":
+                    threading.Timer(1.0, _shut, args=(conn,)).start()
                 continue
             if opcode != agent.TEXT:
                 continue
@@ -141,6 +152,11 @@ class FakePanel:
                                  b'{"type":"error","error":"provider_busy"}')
                 else:
                     attached = True
+
+
+def _shut(conn):
+    with contextlib.suppress(OSError):
+        conn.shutdown(socket.SHUT_RDWR)
 
 
 def _read_exactly(conn, count):
@@ -181,8 +197,8 @@ class AgentSessionTest(unittest.TestCase):
         stack.enter_context(contextlib.redirect_stderr(self.output))
         self.stack = stack
 
-    def panel(self, *sessions):
-        panel = FakePanel(sessions)
+    def panel(self, *sessions, drop_publishes=0):
+        panel = FakePanel(sessions, drop_publishes)
         self.addCleanup(panel.close)
         return panel
 
@@ -201,6 +217,17 @@ class AgentSessionTest(unittest.TestCase):
         self.assertIn("publish", kinds)
         self.assertEqual(panel.events[kinds.index("publish")][1]["power"], "on")
         self.assertIn("connection lost", self.output.getvalue())
+
+    def test_first_snapshot_that_does_not_arrive_is_published_again(self):
+        # No action can come to publish it instead: the tile refuses taps
+        # until it has a state.
+        panel = self.panel("linger", drop_publishes=2)
+        with mock.patch.object(agent, "PUBLISH_RETRY_S", 0.1):
+            self.serve(panel)
+        kinds = self.kinds(panel)
+        self.assertEqual(kinds.count("publish_dropped"), 2)
+        self.assertEqual(kinds.count("publish"), 1)
+        self.assertGreater(kinds.index("publish"), kinds.index("publish_dropped"))
 
     def test_refused_attachment_publishes_nothing(self):
         panel = self.panel("busy")
