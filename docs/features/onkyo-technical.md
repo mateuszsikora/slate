@@ -22,7 +22,7 @@ The 200 ms select timeout is the latency a queued tap inherits, because a FreeRT
 
 **Connecting.** `connect_device()` resolves the host with `getaddrinfo()` (IPv4, port 60128), creates a socket with 2 s send and receive timeouts, sets it non-blocking and calls `connect()`. If the connect is in progress it stores the socket as the device's attempt in flight (`connecting`, `pending_fd`) with a deadline `CONNECT_TIMEOUT_MS` (2000 ms) away and returns, so the task keeps serving the queue and the other receivers while it waits; `service_sockets()` collects the answer. `connect_answered()` checks `SO_ERROR`; `connect_finished()` restores blocking mode, makes the socket the connection, resets the backoff, logs `<host>: connected` and asks for everything at once: `PWRQSTN`, `MVLQSTN`, `AMTQSTN`, `SLIQSTN`. Name resolution still runs inline, which for an IP address is immediate and for a name can block; that is why step 3 skips connecting while a command is waiting. Every attempt sets `attempted` once it succeeds or fails, not while it is in flight, so a receiver answering its first connection reads `connecting` rather than `error`. `adopt_pending()` carries an attempt in flight with its device, and closes the attempts of hosts no longer bound.
 
-**Disconnecting.** `disconnect()` logs the reason, closes the socket, empties `rx` and schedules the next attempt with exponential backoff: 2000 ms after the first failure, doubling, capped at `BACKOFF_MAX_MS` (30000 ms). A successful connect resets it. The cached state and `known` survive, so the device republishes as unavailable with its last values.
+**Disconnecting.** `disconnect()` logs the reason, closes the socket, empties `rx` and schedules the next attempt with exponential backoff: 2000 ms after the first failure, doubling, capped at `BACKOFF_MAX_MS` (30000 ms). A successful connect resets it. The cached state and `known` survive, so the device republishes as unavailable with its last values. `connect_finished()` clears `answered`, and `apply_message()` counts the first answer on each connection as a change even when it repeats the cached value, so that answer republishes the device as available; without it a receiver that came back unchanged would stay dimmed.
 
 **Reading frames.** `consume()` takes whole frames out of `rx` and leaves a partial frame for the next read. It resynchronises on the `ISCP` magic a byte at a time, skips past a frame whose header or data size exceeds `RX_MAX` (an `NRI` answer is kilobytes of XML) and empties a buffer that fills without yielding a frame. Each message is cut at `\r`, `\n` or `0x1A` and passed to `apply_message()`, which updates the cached `power`, `volume`, `muted` or `input` and sets `known`. Any other command is ignored.
 
@@ -129,7 +129,7 @@ Action results passed to `slate_action_result()`:
 | `offline` | the network was down, or the receiver has no open connection |
 | `unreachable` | the role supports the action but the send failed |
 
-A send that fails inside `run_command()` disconnects the device and republishes it, so its tiles are dimmed at once even while other receivers keep the status `degraded`; taps on them are answered `offline` until it reconnects and answers.
+A send that fails inside `run_command()` disconnects the device and republishes it, so its tiles are dimmed at once even while other receivers keep the status `degraded`. A tap on a dimmed tile never reaches the provider: `slate_action_dispatch()` refuses a resource that is not `SLATE_PRESENT_OK` with `ESP_ERR_INVALID_STATE` before queueing it. Only a command already queued when the connection dropped reaches `run_command()`, and it is answered `offline`. The tiles take taps again once the receiver reconnects and answers.
 
 Other log lines an operator acts on:
 
@@ -146,7 +146,7 @@ There are no host tests for this component. `slate_onkyo_selftest()` in `firmwar
 - `parse_resource()`: every role, an mDNS host, a selector normalised to lowercase, and rejection of a one-digit or non-hexadecimal selector, an unknown role, an empty host and a missing role;
 - `input_name()` in either case, and a selector it does not name;
 - `consume()` with byte buffers: one whole frame, the same frame split across two reads, rubbish ahead of a frame, and a frame too large to hold;
-- `apply_message()`: `MVL` read as hexadecimal, a repeated value reporting no change, `AMT`, `SLI` normalised, and an unknown, truncated or valueless message ignored;
+- `apply_message()`: `MVL` read as hexadecimal, a repeated value reporting no change except as the first answer on a new connection, `AMT`, `SLI` normalised, and an unknown, truncated or valueless message ignored;
 - the handover: one entry per receiver, a republish carrying the live socket and cached state without closing it, a dropped receiver's socket closed, and an empty set releasing the tables.
 
 CI does not compile this self-test; `SLATE_ONKYO_SELFTEST` is not in the `firmware (development)` job of `.github/workflows/ci.yml`. Nothing covers `connect_device()`, the attempt in flight and its deadline, the backoff, the refresh, `service_sockets()`, `run_command()`, the status transitions or the Wi-Fi handling except a panel on a network with a real receiver.
