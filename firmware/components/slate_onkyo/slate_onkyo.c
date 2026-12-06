@@ -405,7 +405,9 @@ static bool parse_resource(const char *id, char *host, role_t *role, char *code)
 static void publish_device(size_t device_index)
 {
     const device_t *device = &s_devices[device_index];
-    bool available = device->fd >= 0 && device->known;
+    /* Values cached from before a reconnect are not current until the
+     * receiver has answered on this connection. */
+    bool available = device->fd >= 0 && device->answered;
 
     for (size_t i = 0; i < s_entry_count; i++) {
         const entry_t *entry = &s_entries[i];
