@@ -81,7 +81,8 @@ Testing a URL and token can end with:
 Other messages on the card:
 
 - `Home Assistant settings could not be loaded.`, followed by a code in brackets, or `The panel did not answer.`: the editor could not read the current connection when the dialog opened.
-- `Home Assistant could not be disconnected.`, followed by a code in brackets: the panel did not complete the disconnect, for example `(ha_busy)` when two connection tests are already waiting. Nothing was removed; try again. A disconnect sent while a connection test is running waits for the test to finish first.
+- `Home Assistant could not be disconnected.`, followed by a code in brackets: the panel did not complete the disconnect. With `(ha_busy)`, two connection tests were already waiting and nothing was removed; try again. With another code, such as `(store_failed)` or `(reload_failed)`, the panel had started removing the connection and part or all of it may be gone; close and reopen Integrations to see what the panel still holds before you try again.
+- `The panel did not confirm the disconnect in time. It may still finish; close and reopen Integrations to check.`: the editor waited 40 seconds. A disconnect sent while connection tests are running or waiting is done after them, so it can still complete after the editor stopped waiting.
 
 The status chip on the card shows the panel's view of the connection: `unconfigured`, `connecting`, `online`, `offline` or `error`.
 
