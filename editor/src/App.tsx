@@ -634,7 +634,8 @@ export function App() {
   }
 
   if (phase === 'unreachable') {
-    return <Unreachable movingTo={null} searching={fallbackName === null ? null : mdnsOrigin(fallbackName)} onRetry={retry} />
+    const searching = fallbackName === null ? null : mdnsOrigin(fallbackName)
+    return <Unreachable movingTo={null} searching={searching} onRetry={retry} />
   }
 
   if (phase === 'unlock') {

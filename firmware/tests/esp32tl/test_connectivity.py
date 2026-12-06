@@ -57,6 +57,10 @@ def test_wifi_reconnect_preserves_settings_and_serves_new_connections(board):
 def test_websocket_authentication_and_ping(board):
     network = start(board)
     ws = editor(board, network, login(board, network))
+    # tools/direct/agent.py keeps its session alive with empty pings.
+    empty = ws.next_pong(b"")
+    ws.ping(b"")
+    assert board.wait_until(empty, within=seconds(5)).data == b""
     pong = ws.next_pong(b"slate-ping")
     ws.ping(b"slate-ping")
     assert board.wait_until(pong, within=seconds(5)).data == b"slate-ping"

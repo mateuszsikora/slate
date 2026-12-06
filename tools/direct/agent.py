@@ -68,6 +68,10 @@ KEEPALIVE_S = 20.0
 PONG_TIMEOUT_S = 10.0
 RECONNECT_MAX_S = 30.0
 STEADY_SESSION_S = 30.0
+# How long `provider_busy` may go on after a drop before the agent concludes
+# that another client, not its own old session, holds the attachment. Well past
+# the ~25 s the panel's TCP keep-alive takes to release a dead session.
+BUSY_GIVE_UP_S = 60.0
 
 
 class WebSocket:
@@ -323,6 +327,7 @@ def main() -> int:
     model = Light(args.resource) if args.kind == "light" else Cover(args.resource)
 
     accepted_once = False
+    busy_since: float | None = None
     pause = 1.0
     try:
         while True:
@@ -330,6 +335,7 @@ def main() -> int:
             try:
                 serve(hostname, int(port or 80), base, token, model, args.fail)
                 accepted_once = True
+                busy_since = None
                 # Start again from the shortest pause only after a session that
                 # held: a panel that accepts and closes at once is not one to
                 # reconnect to every second.
@@ -341,6 +347,12 @@ def main() -> int:
             except Busy as error:
                 print(error, file=sys.stderr)
                 if not accepted_once:
+                    return 1
+                if busy_since is None:
+                    busy_since = started
+                elif time.monotonic() - busy_since >= BUSY_GIVE_UP_S:
+                    print(f"still refused after {BUSY_GIVE_UP_S:.0f} s: another client holds "
+                          "the attachment", file=sys.stderr)
                     return 1
             except OSError as error:
                 # A refused or timed-out connect, an unknown name, a refused

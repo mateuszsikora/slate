@@ -235,14 +235,20 @@ class AgentMainTest(unittest.TestCase):
         self.stack = stack
         self.stack.enter_context(mock.patch.dict(os.environ, {"SLATE_API_KEY": "key"}))
 
-    def main(self, port, *, sleeps_before_stop=None):
-        """Run main(); with `sleeps_before_stop`, Ctrl-C arrives at that reconnect pause."""
+    def main(self, port, *, sleeps_before_stop=None, pause_for=0.0):
+        """Run main(); with `sleeps_before_stop`, Ctrl-C arrives at that reconnect pause.
+
+        Reconnect pauses are recorded rather than waited; each one really
+        sleeps `pause_for` seconds instead.
+        """
         pauses = []
+        real_sleep = time.sleep
 
         def sleep(seconds):
             pauses.append(seconds)
             if sleeps_before_stop is not None and len(pauses) >= sleeps_before_stop:
                 raise KeyboardInterrupt
+            real_sleep(pause_for)
 
         with mock.patch.object(sys, "argv", ["agent.py", f"127.0.0.1:{port}"]), \
                 mock.patch.object(agent.time, "sleep", sleep):
@@ -278,6 +284,15 @@ class AgentMainTest(unittest.TestCase):
         self.assertEqual(panel.opened, 4)
         # Short sessions do not reset the pause, so it keeps doubling.
         self.assertEqual(pauses, [1.0, 2.0, 4.0, 8.0])
+
+    def test_busy_that_outlasts_the_keepalive_is_an_error(self):
+        # Not the agent's own old session: something else holds the attachment.
+        panel = self.panel("close", *["busy"] * 20)
+        with mock.patch.object(agent, "BUSY_GIVE_UP_S", 0.2):
+            code, pauses = self.main(panel.port, pause_for=0.05)
+        self.assertEqual(code, 1)
+        self.assertIn("still refused after", self.output.getvalue())
+        self.assertLess(panel.opened, 20)
 
 
 if __name__ == "__main__":
