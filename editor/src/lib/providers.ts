@@ -8,6 +8,15 @@ export function providerLabel(id: string): string {
   return id
 }
 
+/**
+ * Whether the provider is connected from a card in Integrations
+ * (`IntegrationsDialog.tsx`). The others are set up by binding a tile, so a
+ * card added there belongs here too.
+ */
+export function connectsInIntegrations(id: string): boolean {
+  return id === 'ha' || id === 'tuya'
+}
+
 export function providerReason(reason: string | undefined): string | null {
   if (reason === undefined || reason === '') return null
   if (reason === 'auth') return 'Tuya rejected the stored credentials. Reconnect with a valid Access ID and Secret.'

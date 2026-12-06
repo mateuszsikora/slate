@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import { ApiError, type Binding, type ProviderStatus, type Resource, type ResourceCatalog } from '../lib/api'
-import { catalogPollDelay, providerLabel } from '../lib/providers'
+import { catalogPollDelay, connectsInIntegrations, providerLabel } from '../lib/providers'
 
 interface Props {
   binding: Binding
@@ -215,8 +215,6 @@ export function ResourcePicker({
   )
 }
 
-/** Providers set up in Integrations; the others are set up by binding a tile. */
-const CONNECTED_IN_INTEGRATIONS = new Set(['ha', 'tuya'])
 
 function resourceError(error: unknown, provider: string, status: string | undefined): string {
   if (!(error instanceof ApiError)) {
@@ -229,7 +227,7 @@ function resourceError(error: unknown, provider: string, status: string | undefi
     error.code === 'provider_unconfigured' ||
     (error.code === 'provider_unavailable' && status === 'unconfigured')
   ) {
-    return CONNECTED_IN_INTEGRATIONS.has(provider)
+    return connectsInIntegrations(provider)
       ? `${providerLabel(provider)} is not configured on this panel yet. Open Integrations to connect it.`
       : `No ${providerLabel(provider)} resource is on the published dashboard yet. Type its ID above and publish the dashboard.`
   }
