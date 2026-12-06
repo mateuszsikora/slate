@@ -91,10 +91,15 @@ trap 'rm -f "${body}"' EXIT
 # The status and the body are both needed: a 404 carries §4's
 # {"error":"no_coredump"}, which is the answer to "has this panel ever crashed"
 # and not a failure of this script.
+#
+# The limit is the panel's own send budget (SEND_BUDGET_US in slate_coredump.c,
+# 300 s) plus a margin for its last chunk, so a download the panel would finish
+# is never cut off here. One that outlasts the budget still fails, as a broken
+# transfer (curl exit 18), because the panel abandons it without a final chunk.
 set +e
 status="$(authenticated_curl \
     --connect-timeout 5 \
-    --max-time 120 \
+    --max-time 310 \
     --output "${body}" \
     --write-out '%{http_code}' \
     "${API}/coredump")"

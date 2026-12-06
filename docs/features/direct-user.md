@@ -8,7 +8,7 @@ The External API lets your own script, Node-RED flow or local service feed tiles
 2. Make the key available to the reference client as an environment variable: `export SLATE_API_KEY='<the key>'`.
 3. Bind a tile to provider `direct` and a resource id of your choosing, for example `living-room`, and publish the dashboard. An id is any string of up to 63 characters ([Bindings](../CONFIGURATION.md#bindings)). The panel accepts state only for ids that the published dashboard binds, so do this first.
 
-A key can only publish state and receive actions. It cannot change the dashboard, the settings or the firmware. Revoking a key in the editor closes the action connection of every client that is using an External API key, so a running `agent.py` exits and has to be started again with a key that still exists.
+A key can only publish state and receive actions. It cannot change the dashboard, the settings or the firmware. Revoking a key in the editor closes the action connection of every client that is using an External API key. A running `agent.py` reconnects; with a key that still exists it carries on, and with the revoked one the panel rejects it and it exits.
 
 ## Publish state
 
@@ -61,25 +61,25 @@ The key comes from `SLATE_API_KEY`, and from `SLATE_TOKEN` if that is unset, jus
 
 `agent.py` keeps an in-memory model of one resource. When an action arrives, it applies the action to the model, answers the panel, and publishes the model's new state through the same endpoint as `publish.sh`. The light starts on, at brightness 62 and colour temperature 3200 K. It accepts `toggle`, `set_power`, `set_brightness` from 0 to 100 (0 switches it off) and `set_color_temperature` from 2200 to 6500. The cover starts at position 43, not moving. It accepts `toggle`, `open`, `stop` and `close`. Only its reported motion changes; its position stays at 43. It refuses any other action and does not publish after a refusal.
 
-**Publish first.** `agent.py` publishes only after it has answered an action, and a tile with no state yet cannot be tapped. Before you start the agent, send the resource's first state with `publish.sh`, using the same id and kind. For the default light, `tools/direct/publish.sh <host>` sends a suitable one.
+A tile with no state yet cannot be tapped, so the agent publishes its model's state as soon as the panel has taken the attachment, and again after every action it carries out. You do not need to run `publish.sh` first. An agent the panel turns away because another client is attached publishes nothing, so it does not overwrite the state that client published.
 
 While it runs, the agent prints:
 
 | Output | Meaning |
 |---|---|
-| `authenticated; attaching to External API` | The panel accepted the key, and the agent has asked to receive actions. The panel does not confirm the attachment. |
+| `authenticated; attaching to External API` | The panel accepted the key, and the agent has asked to receive actions. The panel does not confirm the attachment. The agent then publishes its model's state. |
 | `action 42: toggle {} on living-room` | An action arrived: its id, its name, its parameters and its resource. |
 | `  published: HTTP 202 {"resource":"living-room"}` | The new state was accepted, which confirms the tap on the panel. |
 | `  publish refused: HTTP <status> <body>` | The new state was refused. The bodies are the ones in the `publish.sh` table. |
+| `  publish failed: <reason>` | The publication did not reach the panel. The agent keeps running. If it was the first one, the tile still has no state and cannot be tapped, so the agent tries again after 2 seconds, doubling the pause up to 20 seconds, until one arrives; otherwise it publishes again after the next action. |
 | `  answered success:false — the tile reverts immediately (§5.3)` | `--fail` refused the action. |
-| `panel refused: provider_busy` | Another client is already attached. The agent exits with 1. |
+| `panel refused: provider_busy (another client is attached)` | Another client is already attached. On the first connection the agent exits with 1. After a dropped connection it can be the agent's own previous connection, which the panel lets go within about 25 seconds, so the agent prints `reconnecting in <n> s` and tries again. If the refusals go on for 60 seconds, another client holds the attachment: the agent prints `still refused after 60 s: another client holds the attachment` and exits with 1. |
 | `the panel rejected the token` | The key is wrong or has been revoked. Exits with 1. |
-| `panel closed the connection (<code>)`, `the panel closed the connection` | The connection ended, for example because the panel restarted or a key was revoked. Exits with 1. |
+| `connection lost: <reason>`, then `reconnecting in <n> s` | A connection the panel had accepted ended, for example because the panel restarted, lost Wi-Fi, or a key was revoked. The agent reconnects after 1 second, doubling the pause after each attempt up to 30 seconds; a connection that lasted at least 30 seconds starts the pause at 1 second again. |
+| `cannot reach <host>: <reason>` | Connecting failed. On the first connection the agent exits with 1, because the address is wrong or the panel is off; after it has been connected once it prints `reconnecting in <n> s` and tries again. |
 | `set SLATE_API_KEY to a named External API key` | Neither variable is set. Exits with 2. |
 
-The agent exits with 0 when you press Ctrl-C once it is connected; pressed while it is still connecting, Ctrl-C ends it with a Python traceback. It does not reconnect after a disconnection, so restart it yourself. If you started it with `SLATE_TOKEN`, it also prints the panel's `status:` heartbeats and its log lines.
-
-> **Known limitation.** With an External API key, the panel sends nothing over the connection between actions. `agent.py` waits 30 seconds for a frame and then stops with a Python traceback ending in `TimeoutError: timed out`. So the agent exits after 30 seconds without a tap. It also ends with a traceback when it cannot reach the panel at all.
+The agent exits with 0 when you press Ctrl-C. When nothing has arrived for 20 seconds it sends the panel a WebSocket ping, which the panel answers. No answer within 10 seconds ends the connection with `connection lost: the panel did not answer a ping within 10 s`, so a panel that left the network without closing the connection is noticed within half a minute and the agent reconnects. Problems (`publish refused`, `publish failed`, `panel refused`, `connection lost`, `cannot reach`) go to standard error, everything else to standard output. If you started it with `SLATE_TOKEN`, it also prints the panel's `status:` heartbeats and its log lines.
 
 To write your own client, follow [the WebSocket section](../API.md#websocket) and step 3 of [the direct provider](../API.md#the-direct-provider). Answering an action only acknowledges it: the tap is confirmed when your program publishes the resource's new state.
 

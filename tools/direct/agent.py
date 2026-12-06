@@ -20,6 +20,19 @@ published would leave every tap reverting after three seconds.
 documented outcome: §5.3 reverts immediately rather than waiting out the
 timeout, and the tile shows a brief error.
 
+It publishes its model once as soon as the panel has taken the attachment,
+because the panel refuses a tap on a tile that has no state yet: without that
+first snapshot no action would ever arrive. It does not publish before then, so
+an agent turned away with `provider_busy` leaves the tile to the client that
+holds it.
+
+The panel sends an External API session nothing between actions, so after 20
+seconds of silence the agent sends an RFC 6455 control ping, which the panel's
+HTTP server answers with a pong. No pong within 10 seconds means the connection
+is gone even if the socket has not noticed. When a connection it had drops, it
+reconnects with a growing pause; a panel it cannot reach at all on the first try
+is an error.
+
 Standard library only, deliberately. A dependency on a WebSocket package would
 make the reference client for a public contract (ADR-4) something a reader has
 to install before they can see the contract work, and RFC 6455's client side is
@@ -38,13 +51,30 @@ import base64
 import json
 import os
 import secrets
+import select
 import socket
 import struct
 import sys
+import time
 import urllib.error
 import urllib.request
 
 TEXT, CLOSE, PING, PONG = 0x1, 0x8, 0x9, 0xA
+
+# Seconds of silence before the agent pings, how long a ping may go unanswered,
+# the longest pause between reconnect attempts, and how long a session has to
+# last for the next reconnect to start from the shortest pause again.
+KEEPALIVE_S = 20.0
+PONG_TIMEOUT_S = 10.0
+RECONNECT_MAX_S = 30.0
+STEADY_SESSION_S = 30.0
+# How long `provider_busy` may go on after a drop before the agent concludes
+# that another client, not its own old session, holds the attachment. Well past
+# the ~25 s the panel's TCP keep-alive takes to release a dead session.
+BUSY_GIVE_UP_S = 60.0
+# The first pause before the first snapshot is published again when it did not
+# reach the panel, doubling up to KEEPALIVE_S.
+PUBLISH_RETRY_S = 2.0
 
 
 class WebSocket:
@@ -90,9 +120,20 @@ class WebSocket:
         masked = bytes(byte ^ mask[i % 4] for i, byte in enumerate(payload))
         self._sock.sendall(header + mask + masked)
 
+    def ping(self) -> None:
+        """A control ping; the panel's HTTP server answers it with a pong."""
+        self.send("", opcode=PING, payload=b"")
+
     def pong(self, payload: bytes) -> None:
         """RFC 6455 §5.5.3: a pong carries the ping's payload back, unchanged."""
         self.send("", opcode=PONG, payload=payload)
+
+    def wait(self, seconds: float) -> bool:
+        """Whether a frame has started arriving within `seconds`."""
+        if self._buffer:
+            return True
+        readable, _, _ = select.select([self._sock], [], [], seconds)
+        return bool(readable)
 
     def _read(self, count: int) -> bytes:
         while len(self._buffer) < count:
@@ -228,8 +269,12 @@ class Cover:
         }
 
 
-def publish(base: str, token: str, snapshot: dict) -> None:
-    """§5.3's confirmation: the state update, not the acknowledgement."""
+def publish(base: str, token: str, snapshot: dict) -> bool:
+    """§5.3's confirmation: the state update, not the acknowledgement.
+
+    True when the panel answered, accepting the snapshot or refusing it; False
+    when the request never reached it, which is the case worth retrying.
+    """
     request = urllib.request.Request(
         f"{base}/api/v1/direct/state",
         data=json.dumps(snapshot).encode(),
@@ -240,7 +285,27 @@ def publish(base: str, token: str, snapshot: dict) -> None:
         with urllib.request.urlopen(request, timeout=10) as response:
             print(f"  published: HTTP {response.status} {response.read().decode().strip()}")
     except urllib.error.HTTPError as error:
-        print(f"  publish refused: HTTP {error.code} {error.read().decode().strip()}")
+        print(f"  publish refused: HTTP {error.code} {error.read().decode().strip()}", file=sys.stderr)
+    except (urllib.error.URLError, OSError) as error:
+        # Not worth dying for: the caller publishes again.
+        reason = getattr(error, "reason", error)
+        print(f"  publish failed: {reason}", file=sys.stderr)
+        return False
+    return True
+
+
+class Fatal(Exception):
+    """An answer from the panel that reconnecting would only repeat."""
+
+
+class Busy(Exception):
+    """`provider_busy`: another session holds the attachment.
+
+    Fatal on the first connection, where it means another client is running.
+    After a drop it is usually this agent's own previous session, which the
+    panel releases once TCP keep-alive declares it dead (about 25 s), so it is
+    worth waiting out.
+    """
 
 
 def main() -> int:
@@ -270,23 +335,120 @@ def main() -> int:
     base = f"http://{host}"
     model = Light(args.resource) if args.kind == "light" else Cover(args.resource)
 
-    ws = WebSocket(hostname, int(port or 80), "/api/v1/ws")
-    ws.send(json.dumps({"type": "auth", "token": token}))
-
+    accepted_once = False
+    busy_since: float | None = None
+    pause = 1.0
     try:
         while True:
+            started = time.monotonic()
+            try:
+                serve(hostname, int(port or 80), base, token, model, args.fail)
+                accepted_once = True
+                busy_since = None
+                # Start again from the shortest pause only after a session that
+                # held: a panel that accepts and closes at once is not one to
+                # reconnect to every second.
+                if time.monotonic() - started >= STEADY_SESSION_S:
+                    pause = 1.0
+            except Fatal as error:
+                print(error, file=sys.stderr)
+                return 1
+            except Busy as error:
+                print(error, file=sys.stderr)
+                if not accepted_once:
+                    return 1
+                if busy_since is None:
+                    busy_since = started
+                elif time.monotonic() - busy_since >= BUSY_GIVE_UP_S:
+                    print(f"still refused after {BUSY_GIVE_UP_S:.0f} s: another client holds "
+                          "the attachment", file=sys.stderr)
+                    return 1
+            except OSError as error:
+                # A refused or timed-out connect, an unknown name, a refused
+                # upgrade: all of them OSError. Fatal until the panel has accepted
+                # this agent once, because then it is a wrong address or a panel
+                # that is off; afterwards it is the network, and it comes back.
+                print(f"cannot reach {host}: {error}", file=sys.stderr)
+                if not accepted_once:
+                    return 1
+            print(f"reconnecting in {pause:.0f} s")
+            time.sleep(pause)
+            pause = min(pause * 2, RECONNECT_MAX_S)
+    except KeyboardInterrupt:
+        return 0
+
+
+def serve(hostname: str, port: int, base: str, token: str, model, fail: bool) -> None:
+    """
+    One WebSocket session. Returns when a session the panel accepted ends;
+    raises OSError when it ends before that, Busy on `provider_busy` and Fatal
+    on a rejected key.
+    """
+    ws = WebSocket(hostname, port, "/api/v1/ws")
+    authenticated = False
+    attached = False
+    ping_sent: float | None = None  # when the unanswered ping went out
+    last_frame = time.monotonic()
+    # While the first snapshot has not reached the panel, when to try again.
+    # The tile refuses taps until it has a state, so no action would ever come
+    # along to publish it instead.
+    retry_at: float | None = None
+    retry_pause = PUBLISH_RETRY_S
+    try:
+        ws.send(json.dumps({"type": "auth", "token": token}))
+        while True:
+            now = time.monotonic()
+            # Checked before anything else is read, so a stream of other frames
+            # cannot stretch it, but only when nothing is waiting: a pong that
+            # arrived while the agent was busy still counts.
+            if (ping_sent is not None and now - ping_sent >= PONG_TIMEOUT_S
+                    and not ws.wait(0)):
+                # A send into a connection nobody is at the end of succeeds for
+                # minutes; the missing pong is what says so in seconds.
+                raise ConnectionError(
+                    f"the panel did not answer a ping within {PONG_TIMEOUT_S:.0f} s"
+                )
+            if ping_sent is not None:
+                due = ping_sent + PONG_TIMEOUT_S
+            else:
+                due = last_frame + KEEPALIVE_S
+            if retry_at is not None:
+                due = min(due, retry_at)
+            if not ws.wait(max(0.0, due - now)):
+                now = time.monotonic()
+                if retry_at is not None and now >= retry_at:
+                    if publish(base, token, model.snapshot()):
+                        retry_at = None
+                    else:
+                        retry_pause = min(retry_pause * 2, KEEPALIVE_S)
+                        retry_at = time.monotonic() + retry_pause
+                elif ping_sent is None and now - last_frame >= KEEPALIVE_S:
+                    ws.ping()
+                    ping_sent = now
+                continue
             opcode, payload = ws.receive()
+            last_frame = time.monotonic()
+            if opcode == PONG:
+                ping_sent = None
+                if authenticated and not attached:
+                    # The ping went out right behind provider_attach, and the
+                    # panel handles one session's frames in order: a refusal
+                    # would have arrived before this pong. Only now is the
+                    # attachment this agent's, and the tile its to publish.
+                    attached = True
+                    if not publish(base, token, model.snapshot()):
+                        retry_at = time.monotonic() + retry_pause
+                continue
             if opcode == PING:
                 # §4.2 keeps control ping/pong as a transport mechanism with no
                 # application meaning — which is exactly why it is answered here
-                # rather than ignored. The JSON `ping` this client would send is
-                # the separate, application-level one.
+                # rather than ignored, and why this client's keep-alive uses it
+                # rather than the application-level JSON `ping`.
                 ws.pong(payload)
                 continue
             if opcode == CLOSE:
                 code = struct.unpack("!H", payload[:2])[0] if len(payload) >= 2 else 0
-                print(f"panel closed the connection ({code})")
-                return 1
+                raise ConnectionError(f"panel closed the connection ({code})")
             if opcode != TEXT:
                 continue
 
@@ -294,18 +456,23 @@ def main() -> int:
             kind = frame.get("type")
 
             if kind == "auth_invalid":
-                print("the panel rejected the token", file=sys.stderr)
-                return 1
+                raise Fatal("the panel rejected the token")
             if kind == "auth_ok":
+                authenticated = True
                 # §5.4: one consumer at a time, so two processes cannot both
                 # operate the same light. A second attachment gets provider_busy.
                 ws.send(json.dumps({"type": "provider_attach", "provider": "direct"}))
                 print("authenticated; attaching to External API")
+                # The pong to this ping is the panel's answer to the attach. The
+                # first snapshot follows it, because the panel refuses a tap on
+                # a tile with no state and nothing would ever be sent here.
+                ws.ping()
+                ping_sent = time.monotonic()
                 continue
             if kind == "error":
-                print(f"panel refused: {frame.get('error')}", file=sys.stderr)
                 if frame.get("error") == "provider_busy":
-                    return 1
+                    raise Busy("panel refused: provider_busy (another client is attached)")
+                print(f"panel refused: {frame.get('error')}", file=sys.stderr)
                 continue
             if kind == "status":
                 # There is no `attached` frame in §4.2, and this is why one is
@@ -324,7 +491,7 @@ def main() -> int:
             identifier = frame.get("id")
             print(f"action {identifier}: {action} {params} on {frame.get('resource')}")
 
-            if args.fail:
+            if fail:
                 ws.send(
                     json.dumps(
                         {
@@ -352,12 +519,12 @@ def main() -> int:
             if applied:
                 # The acknowledgement above says only that the request was
                 # taken. This is what confirms the tile (§5.3).
-                publish(base, token, model.snapshot())
-    except KeyboardInterrupt:
-        return 0
-    except ConnectionError as error:
-        print(error, file=sys.stderr)
-        return 1
+                if publish(base, token, model.snapshot()):
+                    retry_at = None
+    except OSError as error:
+        if not authenticated:
+            raise
+        print(f"connection lost: {error}", file=sys.stderr)
     finally:
         ws.close()
 
