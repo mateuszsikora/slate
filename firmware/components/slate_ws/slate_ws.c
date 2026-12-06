@@ -520,10 +520,19 @@ static void handle_provider_attach(httpd_req_t *req, ws_client_t *client, int fd
     }
 
     bool attached = false;
+    bool replaced = false;
     bool busy = false;
     portENTER_CRITICAL(&s_state_lock);
     if (client->used && client->fd == fd && client->authenticated) {
-        if (provider->consumer == NULL) {
+        /* A consumer whose session is closing has already been told to go
+         * (slate_ws_provider_close_consumer(), a failed send, a revoked key).
+         * Its teardown would release the attachment, but if that close could
+         * not be queued it may not come until TCP gives up, so the next client
+         * takes the attachment over here, on the httpd task, where the
+         * detach and attach notices cannot overtake each other. */
+        replaced = provider->consumer != NULL && provider->consumer != client &&
+                   provider->consumer->closing;
+        if (provider->consumer == NULL || replaced) {
             provider->consumer = client;
             provider->consumer_generation = client->generation;
             provider->head = 0;
@@ -544,6 +553,12 @@ static void handle_provider_attach(httpd_req_t *req, ws_client_t *client, int fd
         ESP_LOGW(TAG, "provider %s already has an action consumer", provider->id);
         send_text(req, "{\"type\":\"error\",\"error\":\"provider_busy\"}");
         return;
+    }
+    if (replaced) {
+        ESP_LOGI(TAG, "provider %s lost its action consumer", provider->id);
+        if (provider->on_attach) {
+            provider->on_attach(provider->ctx, false);
+        }
     }
     if (attached) {
         ESP_LOGI(TAG, "provider %s gained an action consumer", provider->id);
@@ -690,7 +705,6 @@ void slate_ws_provider_close_consumer(const char *id)
     }
 
     int fd = -1;
-    uint32_t generation = 0;
     portENTER_CRITICAL(&s_state_lock);
     ws_client_t *client = provider->consumer;
     if (client != NULL && client->used &&
@@ -698,21 +712,18 @@ void slate_ws_provider_close_consumer(const char *id)
         client->closing = true;
         client->authenticated = false;
         fd = client->fd;
-        generation = client->generation;
     }
     portEXIT_CRITICAL(&s_state_lock);
 
     /* The attachment itself is released by the session teardown, which is
      * also what tells the provider — the same path as any other close.
-     * ESP_ERR_NOT_FOUND means that teardown has already run. */
+     * ESP_ERR_NOT_FOUND means that teardown has already run. If the close
+     * cannot be queued, the session stays marked closing, and the next
+     * client's provider_attach takes the attachment over from it. Releasing it
+     * from here instead would race that attach on the httpd task. */
     if (fd >= 0 && s_server != NULL &&
         httpd_sess_trigger_close(s_server, fd) == ESP_FAIL) {
-        /* The close could not be queued, so the teardown may not come until
-         * the client's TCP gives up, and the attachment would hold the slot
-         * until then. Release it here instead: the session is no longer
-         * authenticated, and the teardown's own release finds nothing left. */
         ESP_LOGW(TAG, "provider %s: its consumer's session could not be closed", id);
-        provider_release_and_notify(client, generation);
     }
 }
 

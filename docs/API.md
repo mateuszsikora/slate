@@ -750,7 +750,9 @@ list.
 
 A second attachment gets `{"type":"error","error":"provider_busy"}`, because two
 processes must not both operate the same light; re-attaching from the client
-that already holds it is not a second process and is not an error. A frame
+that already holds it is not a second process and is not an error. An attach
+while the holder's session is already being closed by the panel (after a Wi-Fi
+loss, a failed send or a revoked key) takes the attachment over instead. A frame
 without a string `provider` gets `{"type":"error","error":"provider_required"}`,
 and one naming a provider that takes no action consumer gets
 `{"type":"error","error":"provider_not_found"}`. A client

@@ -140,9 +140,9 @@ esp_err_t slate_ws_provider_send(const char *id, const char *text, size_t len);
  * stay attached here while the provider has stopped counting it. Closing it
  * makes the client reconnect and attach again, which is the one way both sides
  * agree. The release and the provider's detach callback follow from the session
- * teardown, asynchronously. If the close cannot be queued, they run at once, on
- * the caller's task, so call this without holding a lock the callback takes.
- * Nothing happens when nothing is attached.
+ * teardown, asynchronously. If the close cannot be queued, the session stays
+ * marked closing, and the next client's `provider_attach` takes the attachment
+ * over from it. Nothing happens when nothing is attached.
  */
 void slate_ws_provider_close_consumer(const char *id);
 
