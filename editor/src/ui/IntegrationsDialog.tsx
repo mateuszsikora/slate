@@ -492,10 +492,11 @@ function apiMessage(error: unknown, fallback: string): string {
 }
 
 function haDisconnectError(error: unknown): string {
-  // The panel may still be working through tests queued ahead of the
-  // disconnect, so a timeout is not a refusal.
+  // `unreachable` is a refused connection as well as the 40 s timeout, and a
+  // panel that did receive the disconnect may still be working through tests
+  // queued ahead of it, so neither reading is a refusal.
   if (error instanceof ApiError && error.code === 'unreachable') {
-    return 'The panel did not confirm the disconnect in time. It may still finish; close and reopen Integrations to check.'
+    return 'The panel did not confirm the disconnect. If it received it, it may still finish; close and reopen Integrations to check.'
   }
   return apiMessage(error, 'Home Assistant could not be disconnected.')
 }

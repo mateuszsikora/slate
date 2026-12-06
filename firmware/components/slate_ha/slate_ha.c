@@ -1592,16 +1592,24 @@ static esp_err_t configure_handler(httpd_req_t *req)
 }
 
 /** Reload the manager onto what the store now holds, then answer 204. */
-static void reload_and_answer(httpd_req_t *request)
+static bool reload_and_wait(void)
 {
     /* The dedicated worker is the only sender that waits for reload, so its
      * task notification cannot collide with another protocol. */
     ulTaskNotifyTake(pdTRUE, 0);
     if (!command_send(CMD_RELOAD, 0, xTaskGetCurrentTaskHandle(), portMAX_DELAY)) {
+        return false;
+    }
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    return true;
+}
+
+static void reload_and_answer(httpd_req_t *request)
+{
+    if (!reload_and_wait()) {
         slate_api_refuse(request, "500 Internal Server Error", "reload_failed");
         return;
     }
-    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
     httpd_resp_set_status(request, "204 No Content");
     httpd_resp_send(request, NULL, 0);
 }
@@ -1609,6 +1617,12 @@ static void reload_and_answer(httpd_req_t *request)
 static void run_clear(configure_job_t *job)
 {
     if (slate_store_ha_clear() != ESP_OK) {
+        /* One key may be gone and the other not. Reloaded anyway, so the
+         * connection follows what is left: without a token it stops, and
+         * GET /ha says unconfigured; with one, the editor still offers
+         * Disconnect, and a second attempt can finish the job. */
+        ESP_LOGW(TAG, "disconnect: credentials only partly erased");
+        reload_and_wait();
         slate_api_refuse(job->request, "500 Internal Server Error", "store_failed");
         return;
     }

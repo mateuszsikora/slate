@@ -361,10 +361,16 @@ response with a null URL. It never returns the long-lived token. `DELETE /ha`
 answers `204`, removes that token and clears HA runtime state. It is queued
 behind any `POST /ha` already running or waiting, so it can take as long as the
 credential tests ahead of it (up to 12 seconds each, plus the reload after
-each). `503 ha_busy` means the queue was full and nothing was erased. After
-`500 store_failed` (an erase failed) or `500 reload_failed` (the reload could
-not be queued after the erase) part or all of the connection may already be
-gone; `GET /ha` says what is left.
+each). `503 ha_busy` means the queue was full, and `500 out_of_memory` that the
+request could not be queued; in both cases nothing was erased. `500
+store_failed` means an erase failed, so one of the two keys may be left. The
+provider reloads anyway: a connection that lost its token stops and `GET /ha`
+reports `configured: false`, although a URL left behind stays stored, unused,
+until the next `POST /ha` replaces it; a connection that kept its token is still
+reported configured and can be disconnected again. `500 reload_failed` means
+both keys were erased but the reload could not be queued: `GET /ha` reports
+`configured: false` while the previous connection runs until the provider next
+reloads or the panel restarts.
 
 The editor fetches the full configuration catalog in four stages: `entities`,
 `devices`, `areas`, then `states`. `POST /ha/catalog` with `{"stage":"entities"}`
