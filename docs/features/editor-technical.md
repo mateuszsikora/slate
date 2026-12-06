@@ -224,7 +224,7 @@ Resource picker, from `ResourcePicker.tsx`:
 | Message | Cause |
 |---|---|
 | `<Provider> is not configured on this panel yet. Open Integrations to connect it.` | `ha` or `tuya`: `provider_unconfigured`, or `provider_unavailable` while the provider's status is `unconfigured` (the Home Assistant catalog relay answers that way with no credentials stored) |
-| `No <Provider> resource is on the published dashboard yet. Type its ID above and publish the dashboard.` | any other provider (`shelly`, `onkyo`): the same causes |
+| `No <Provider> resource on the published dashboard is in use yet. Type its ID above and publish the dashboard. If you already have, check the ID: the panel ignores one it cannot read.` | any other provider (`shelly`, `onkyo`): the same causes. These providers drop a bound ID their `parse_resource()` rejects, so a dashboard whose only such binding is malformed leaves them `unconfigured` too |
 | `The panel did not answer. Resource IDs can still be entered manually.` | no response; for `tuya`: `The panel did not answer. Tuya resources must be chosen from its catalog.` |
 | `The <Provider> catalog is unavailable (<code>).` | any other `ApiError`, `malformed_catalog` included |
 | `The <Provider> catalog could not be loaded.` | an error that is not an `ApiError` |

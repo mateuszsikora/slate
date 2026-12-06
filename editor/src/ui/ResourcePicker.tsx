@@ -229,7 +229,7 @@ function resourceError(error: unknown, provider: string, status: string | undefi
   ) {
     return connectsInIntegrations(provider)
       ? `${providerLabel(provider)} is not configured on this panel yet. Open Integrations to connect it.`
-      : `No ${providerLabel(provider)} resource is on the published dashboard yet. Type its ID above and publish the dashboard.`
+      : `No ${providerLabel(provider)} resource on the published dashboard is in use yet. Type its ID above and publish the dashboard. If you already have, check the ID: the panel ignores one it cannot read.`
   }
   if (error.code === 'unreachable') {
     return provider === 'tuya'

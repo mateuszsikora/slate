@@ -18,7 +18,7 @@ There is no password to enter: receivers accept network control from anyone on t
 4. For the receiver tile, set **Icon override** to `volume-high`, or the tile shows a light bulb.
 5. Click **Publish changes**.
 
-There is no Onkyo section in **Integrations** and nothing to connect there. Before the first receiver tile is published, the area under **Resource ID** says `No Onkyo resource is on the published dashboard yet. Type its ID above and publish the dashboard.`; do that. Once the receiver has answered, the same area lists the receiver resources already on the published dashboard, by name, so another tile bound to one of them can be picked from the list. Resources not yet on the dashboard are not listed; type their IDs.
+There is no Onkyo section in **Integrations** and nothing to connect there. Before the first receiver tile is published, the area under **Resource ID** says `No Onkyo resource on the published dashboard is in use yet. Type its ID above and publish the dashboard. If you already have, check the ID: the panel ignores one it cannot read.`; do that. If it still says so after publishing, the panel could not read any of the Onkyo IDs on the dashboard: check each against [What to bind](#what-to-bind) and [Input codes](#input-codes). Once the receiver has answered, the same area lists the receiver resources already on the published dashboard, by name, so another tile bound to one of them can be picked from the list. Resources not yet on the dashboard are not listed; type their IDs.
 
 ### What to bind
 
