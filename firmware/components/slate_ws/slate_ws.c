@@ -690,6 +690,7 @@ void slate_ws_provider_close_consumer(const char *id)
     }
 
     int fd = -1;
+    uint32_t generation = 0;
     portENTER_CRITICAL(&s_state_lock);
     ws_client_t *client = provider->consumer;
     if (client != NULL && client->used &&
@@ -697,13 +698,21 @@ void slate_ws_provider_close_consumer(const char *id)
         client->closing = true;
         client->authenticated = false;
         fd = client->fd;
+        generation = client->generation;
     }
     portEXIT_CRITICAL(&s_state_lock);
 
     /* The attachment itself is released by the session teardown, which is
-     * also what tells the provider — the same path as any other close. */
-    if (fd >= 0 && s_server != NULL) {
-        httpd_sess_trigger_close(s_server, fd);
+     * also what tells the provider — the same path as any other close.
+     * ESP_ERR_NOT_FOUND means that teardown has already run. */
+    if (fd >= 0 && s_server != NULL &&
+        httpd_sess_trigger_close(s_server, fd) == ESP_FAIL) {
+        /* The close could not be queued, so the teardown may not come until
+         * the client's TCP gives up, and the attachment would hold the slot
+         * until then. Release it here instead: the session is no longer
+         * authenticated, and the teardown's own release finds nothing left. */
+        ESP_LOGW(TAG, "provider %s: its consumer's session could not be closed", id);
+        provider_release_and_notify(client, generation);
     }
 }
 
