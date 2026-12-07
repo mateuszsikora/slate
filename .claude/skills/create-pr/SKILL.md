@@ -104,7 +104,7 @@ Traps specific to this repository:
 - **`idf.py` is not on `PATH`** until `export.sh` is sourced. `command not found` means the check was not run; it does not mean the check passed.
 - **A stale `firmware/sdkconfig`** makes a `sdkconfig.defaults` change silently do nothing, because ESP-IDF reads the defaults only when no `sdkconfig` exists. Delete `firmware/sdkconfig` (gitignored) and rebuild.
 - **`-DSLATE_<X>_SELFTEST=` with an empty value does not turn a self-test off.** Components test `if(DEFINED …)`, the CMake cache keeps the definition, and the "production" image goes on running tests at every boot. The same cache makes self-tests pile up: building `ONKYO` and then `TUYA` in one directory gives an image with both, and its `0 failure(s)` no longer speaks for one component. Build each self-test in its own `build-selftest-<x>/`, never in `build/`. To check: `grep SELFTEST firmware/build/CMakeCache.txt`.
-- **CI compiles only 13 of the 18 self-tests.** `ONKYO`, `SHELLY`, `STORE`, `TIME` and `OTA_ROLLBACK` are in no CI build. If the change touches one of those components, compile its self-test locally.
+- **CI compiles only 16 of the 20 self-tests.** `ONKYO`, `SHELLY`, `STORE` and `TIME` are in no CI build. If the change touches one of those components, compile its self-test locally.
 - **`npm run check` is only the type-check half.** It passes on a change that breaks the bundle or exceeds the 400 KB budget, and the budget is enforced only by the firmware build (`firmware/cmake/gzip.cmake`).
 - **`npm test` needs Node 24** (`node --version`). The tests are TypeScript run by `node --test`.
 - **Green CI is not verification of firmware behaviour.** It proves the image links.
