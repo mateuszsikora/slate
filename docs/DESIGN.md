@@ -856,10 +856,10 @@ Four components at launch. Each has variants driven by tile size.
 | Size | Content | Action |
 |------|---------|--------|
 | 1×1  | icon, name, state dot | tap → `toggle` |
-| 2×1  | icon, name, brightness %, slider | slider → `set_brightness` |
-| 2×2  | large icon, brightness slider, colour temperature if supported | `set_brightness` / `set_color_temperature` |
+| 2×1  | icon, name, brightness %, slider | icon tap → `toggle`, slider → `set_brightness` |
+| 2×2  | large icon, brightness slider, colour temperature if supported | icon tap → `toggle`, `set_brightness` / `set_color_temperature` |
 
-Reads normalized capabilities and hides controls the resource does not support. HA's `supported_color_modes` is interpreted only by the HA provider.
+Reads normalized capabilities and hides controls the resource does not support. HA's `supported_color_modes` is interpreted only by the HA provider. On a tile with sliders only the icon toggles, not the whole tile: a tap on a slider's track away from its knob would otherwise switch the light instead of doing nothing.
 
 ### 7.2 cover
 
@@ -869,7 +869,7 @@ Reads normalized capabilities and hides controls the resource does not support. 
 | 1×2  | icon, name, up / stop / down buttons, position % | `open` / `stop` / `close` |
 | 2×1  | as above, horizontal | as above |
 
-Movement shows an animated indicator until the state settles.
+Movement shows an animated indicator until the state settles. Stop is offered whenever the resource advertises it, not only while the cover is seen moving, because not every provider reports motion.
 
 ### 7.3 sensor
 

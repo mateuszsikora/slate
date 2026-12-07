@@ -939,7 +939,9 @@ second reading.
 
 Actions are the normalized vocabulary: lights take `toggle`, `set_power`,
 `set_brightness` and `set_color_temperature` as the device's functions spec
-allows, covers take `open`, `stop`, `close` and `set_position`, and sensors
+allows, covers take `open`, `stop`, `close` and `set_position`, and `toggle`
+once a position has been read (it closes a cover above 0 and opens one at 0,
+because a Tuya cover never reports moving), and sensors
 are read-only. A command is acknowledged by delivery, and the panel re-reads
 that device at once, so a tap's pending state clears on the next snapshot
 rather than at the next sweep.

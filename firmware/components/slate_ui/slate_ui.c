@@ -3039,7 +3039,7 @@ static esp_err_t publish_action_test_states(bool toggled, int16_t brightness,
         .name = "Action dimmer",
         .available = true,
         .capabilities = {
-            .actions = 1u << SLATE_ACTION_SET_BRIGHTNESS,
+            .actions = (1u << SLATE_ACTION_TOGGLE) | (1u << SLATE_ACTION_SET_BRIGHTNESS),
             .brightness_min = 0,
             .brightness_max = 100,
         },
@@ -4417,6 +4417,26 @@ static esp_err_t selftest_on_task(void)
                  strcmp(lv_label_get_text(action_dimmer->light.brightness_value), "55%") == 0,
              "confirmed brightness clears pending presentation");
 
+    calls_before = s_fixture.action_calls;
+    bool dimmer_icon_clickable =
+        action_dimmer != NULL &&
+        lv_obj_has_flag(action_dimmer->light.icon, LV_OBJ_FLAG_CLICKABLE);
+    lv_result_t icon_result = action_dimmer != NULL
+                                  ? lv_obj_send_event(action_dimmer->light.icon,
+                                                      LV_EVENT_CLICKED, NULL)
+                                  : LV_RESULT_INVALID;
+    UI_CHECK(dimmer_icon_clickable && icon_result == LV_RESULT_OK &&
+                 s_fixture.action_calls == calls_before + 1 &&
+                 strcmp(s_fixture.action_resource, "action-dimmer") == 0 &&
+                 s_fixture.action == SLATE_ACTION_TOGGLE &&
+                 s_fixture.value_type == SLATE_ACTION_VALUE_NONE,
+             "a 2x1 light toggles from its icon");
+    slate_action_result("ui-fixture", s_fixture.action_id, false, "fixture_failure");
+    update_all();
+    UI_CHECK(action_temperature != NULL &&
+                 !lv_obj_has_flag(action_temperature->light.icon, LV_OBJ_FLAG_CLICKABLE),
+             "a light that cannot toggle leaves its icon inert");
+
     int32_t temperature_min = action_temperature != NULL
                                   ? lv_slider_get_min_value(
                                         action_temperature->light.temperature_slider)
@@ -4599,11 +4619,11 @@ static esp_err_t selftest_on_task(void)
                  !horizontal_cover->cover.motion_animation &&
                  lv_obj_has_flag(horizontal_cover->cover.open_button,
                                  LV_OBJ_FLAG_CLICKABLE) &&
-                 !lv_obj_has_flag(horizontal_cover->cover.stop_button,
-                                  LV_OBJ_FLAG_CLICKABLE) &&
+                 lv_obj_has_flag(horizontal_cover->cover.stop_button,
+                                 LV_OBJ_FLAG_CLICKABLE) &&
                  lv_obj_has_flag(horizontal_cover->cover.close_button,
                                  LV_OBJ_FLAG_CLICKABLE),
-             "idle snapshot confirms stop and restores directional controls");
+             "idle snapshot confirms stop and keeps every advertised control");
 
     bool directional_actions_ok = horizontal_cover != NULL;
     if (horizontal_cover != NULL) {

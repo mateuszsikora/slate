@@ -148,16 +148,16 @@ def resources(board, network, headers):
     return response.json()["resources"]
 
 
-def setup_lamp(board, *, screen_off_after=0):
+def setup_lamp(board, *, screen_off_after=0, size=(1, 1), state=None):
     _, outputs, touch = panel_parts(board)
     network = start(board)
     headers = login(board, network)
     document = dashboard("Living room")
     document["settings"] = {"screen_off_after": screen_off_after, "wake_on_touch": True}
     document["pages"][0]["tiles"] = [{"id": "lamp", "type": "light", "pos": [0, 0],
-        "size": [1, 1], "label": "Lamp", "binding": {"provider": "direct", "resource": "lamp"}}]
+        "size": list(size), "label": "Lamp", "binding": {"provider": "direct", "resource": "lamp"}}]
     publish(board, network, headers, document)
-    assert post_state(board, network, headers, lamp_state()).status == 202
+    assert post_state(board, network, headers, state or lamp_state()).status == 202
     ws = editor(board, network, headers)
     attached = board.console.line("provider direct gained an action consumer")
     send(ws, {"type": "provider_attach", "provider": "direct"})

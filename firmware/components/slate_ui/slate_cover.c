@@ -378,9 +378,12 @@ void slate_cover_update(slate_cover_view_t *view, const slate_resource_t *resour
                                                          SLATE_ACTION_TOGGLE);
     bool can_open = present && slate_capabilities_have(&resource->capabilities,
                                                        SLATE_ACTION_OPEN);
-    bool can_stop = present && moving &&
-                    slate_capabilities_have(&resource->capabilities,
-                                            SLATE_ACTION_STOP);
+    /* Not only while the cover is seen moving: a provider that cannot report
+     * motion (Tuya, an assumed-state Home Assistant cover) would otherwise
+     * offer a stop that can never be pressed. Stopping a cover at rest does
+     * nothing. */
+    bool can_stop = present && slate_capabilities_have(&resource->capabilities,
+                                                       SLATE_ACTION_STOP);
     bool can_close = present && slate_capabilities_have(&resource->capabilities,
                                                         SLATE_ACTION_CLOSE);
     if (view->compact) {

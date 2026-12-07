@@ -20,6 +20,7 @@ static const char *TAG = "slate_light";
 #define LIGHT_TEMPERATURE_MAX_K   6500
 #define LIGHT_PENDING_OPA_LOW     LV_OPA_40
 #define LIGHT_PENDING_PULSE_MS    650
+#define LIGHT_ICON_TOUCH_EXPAND   22
 
 _Static_assert(LIGHT_SLIDER_HEIGHT + 2 * LIGHT_SLIDER_TOUCH_EXPAND >= 80,
                "light sliders need an 80 px gesture-safe touch target");
@@ -161,6 +162,17 @@ static void temperature_event(lv_event_t *event)
     }
 }
 
+/* A tile with sliders cannot toggle on a tap anywhere: a tap on a slider's
+ * track, away from its knob, falls through to the tile, and a person who meant
+ * to set the brightness would switch the light off. The icon is the power
+ * control instead, with its touch area widened towards the 80 px the sliders
+ * get. Created before the sliders, so a knob near it still wins. */
+static void make_power_target(slate_light_view_t *view)
+{
+    lv_obj_set_ext_click_area(view->icon, LIGHT_ICON_TOUCH_EXPAND);
+    lv_obj_add_event_cb(view->icon, toggle_event, LV_EVENT_CLICKED, view);
+}
+
 static lv_obj_t *make_slider(lv_obj_t *parent, const slate_theme_t *theme,
                              lv_event_cb_t callback, slate_light_view_t *view)
 {
@@ -232,6 +244,7 @@ static bool build_wide(lv_obj_t *tile, const slate_theme_t *theme,
     lv_obj_set_pos(view->icon, 0, 28);
     lv_obj_set_size(view->icon, 36, 36);
     lv_obj_set_style_text_align(view->icon, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+    make_power_target(view);
     lv_obj_set_pos(view->name, 52, 0);
     /* The shell's coordinates are resolved lazily by LVGL. Read its configured
      * width so wide controls also size correctly before the first layout pass. */
@@ -270,6 +283,7 @@ static bool build_large(lv_obj_t *tile, const slate_theme_t *theme,
     lv_obj_set_pos(view->icon, 0, 0);
     lv_obj_set_size(view->icon, 54, 54);
     lv_obj_set_style_text_align(view->icon, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+    make_power_target(view);
     lv_obj_set_pos(view->name, 66, 8);
     lv_obj_set_width(view->name, 220);
     slate_component_label_one_line(view->name);
@@ -444,12 +458,12 @@ void slate_light_update(slate_light_view_t *view, const slate_resource_t *resour
     bool interactive = healthy && !pending;
     bool can_toggle = present && slate_capabilities_have(&resource->capabilities,
                                                          SLATE_ACTION_TOGGLE);
-    if (view->compact) {
-        if (interactive && can_toggle) {
-            lv_obj_add_flag(view->tile, LV_OBJ_FLAG_CLICKABLE);
-        } else {
-            lv_obj_remove_flag(view->tile, LV_OBJ_FLAG_CLICKABLE);
-        }
+    /* A compact tile is its own power control; a larger one's is its icon. */
+    lv_obj_t *power_target = view->compact ? view->tile : view->icon;
+    if (interactive && can_toggle) {
+        lv_obj_add_flag(power_target, LV_OBJ_FLAG_CLICKABLE);
+    } else {
+        lv_obj_remove_flag(power_target, LV_OBJ_FLAG_CLICKABLE);
     }
     set_enabled(view->brightness_slider, interactive && brightness_cap);
     set_enabled(view->temperature_slider, interactive && show_temperature);

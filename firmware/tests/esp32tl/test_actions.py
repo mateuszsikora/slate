@@ -60,3 +60,19 @@ def test_consumer_disconnect_reverts_pending_action(board):
     board.wait(seconds(2))
     assert tile_pixels(board) == off
     assert resources(board, network, headers)[0]["state"]["power"] == "off"
+
+
+def test_wide_light_toggles_from_its_icon_not_from_its_track(board):
+    dimmable = {"resource": "lamp", "kind": "light", "available": True,
+                "state": {"power": "off", "brightness": 80},
+                "capabilities": {"toggle": True, "set_brightness": {"min": 0, "max": 100}}}
+    _, _, ws, _, touch = setup_lamp(board, size=(2, 1), state=dimmable)
+    # The 2x1 tile at (0, 0): its icon is centred near (46, 130); the slider
+    # runs from x 80 to 368 at y 144 and its knob sits near x 310 at 80%.
+    tap(board, touch, x=100, y=144)
+    board.wait(seconds(1))
+    assert messages_of_type(ws, "action") == [], "a tap on the track away from the knob acted"
+    action = next_type(ws, "action")
+    tap(board, touch, x=46, y=130)
+    command = json.loads(board.wait_until(action, within=seconds(2)).text)
+    assert (command["resource"], command["action"]) == ("lamp", "toggle")

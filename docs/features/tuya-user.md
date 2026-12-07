@@ -51,13 +51,13 @@ What each kind of device becomes:
 | In the app | On the panel | What a tile can do |
 |---|---|---|
 | Light | `light` | on and off; brightness and colour temperature when the device has them |
-| Curtain or blind | `cover` | open and close; shows the position when the device reports it |
+| Curtain or blind | `cover` | open, stop and close; shows the position when the device reports it |
 | Temperature and humidity sensor | two `sensor` entries: `<name>` for temperature in °C and `<name> humidity` in % | read only |
 | Plug that measures power | `sensor`, power in W | read only: the panel cannot switch the plug |
 
 - A plug that does not measure power, and any other kind of device, does not appear in the list.
 - Colour temperature is shown in kelvin on a 2700 to 6500 K scale, an approximation: Tuya does not say what a bulb's real range is.
-- On a `cover` tile, the stop button cannot be tapped and a 1×1 cover tile does not react to a tap, because the panel never sees a Tuya cover moving and Tuya covers do not offer a toggle.
+- The panel never sees a Tuya cover moving, so a tap on a 1×1 `cover` tile goes by the last position it read: a closed cover opens, and one that is open at all closes. A cover that does not report its position cannot be operated from a 1×1 tile; use 1×2 or 2×1, whose buttons do not need it.
 - A tile without its own `label` shows the name the device had in the app when the panel first read it after starting. A rename in the app shows after the panel restarts.
 
 ## What you see
