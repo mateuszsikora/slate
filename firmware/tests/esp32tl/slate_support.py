@@ -169,22 +169,43 @@ def setup_lamp(board, *, screen_off_after=0):
     return network, headers, ws, outputs, touch
 
 
-# slate_ui.c: a 56-row bar, then a 14-pixel margin before the 124-row grid
-# cell, so the tile at (0, 0) spans rows 70-193 and only background lies in
-# rows 56-69 and 194-205.
+# slate_ui.c: UI_BAR_HEIGHT (56) rows of bar, then UI_MARGIN (14) above the
+# UI_CELL_HEIGHT (124) cell, so the tile at (0, 0) spans rows 70-193 and the
+# next grid row starts after UI_GAP (12), at row 206. The 2-pixel outline of a
+# pending or failed action is drawn outside the tile, in rows 68-69 and
+# 194-195, so rows 56-67 and 196-205 are background in every state.
 TILE_BAND_ROWS = range(60, 200)
 
 
 def tile_pixels(board):
-    """The light tile's state as the byte counts of the full rows around it.
+    """The light tile's state as the byte counts of the full-width rows around it.
 
     esp32sim can hand over every frame after an RGB DMA restart rotated along
     its byte stream, by an amount that need not be a whole pixel (#215).
-    Background lies four rows deep on both sides of this band, so a rotation
-    of up to 6400 bytes trades background bytes for the same background bytes
-    and leaves the counts as they were; the bar and its clock stay outside.
+    Background lies at least four rows deep on both sides of each edge of the
+    band, so a rotation trades background bytes for the same background bytes
+    and leaves the counts as they were. The bar and its clock stay outside.
+    The two rows on each side of the band must hold one background colour,
+    which holds for a rotation of up to 3200 bytes either way. A larger one
+    fails here instead of passing as a change of the tile, at least up to
+    130 rows, past which the guard rows can land in other background.
+    The counts keep colours, not positions, and they cover the whole of grid
+    row 0, so they assume that the tile setup_lamp() publishes is the only
+    one in that row.
     """
     image = board.display.image()
     assert (image.width, image.height) == (800, 480)
     row = image.width * 2
-    return Counter(image.rgb565[TILE_BAND_ROWS.start * row:TILE_BAND_ROWS.stop * row])
+    start, stop = TILE_BAND_ROWS.start * row, TILE_BAND_ROWS.stop * row
+    frame = image.rgb565
+    # A frame rotated by an odd number of bytes shows the background colour
+    # byte-swapped. Both guard regions start an even distance apart, so the
+    # same two bytes repeat through both of them either way.
+    background = frame[start - 2:start] * row
+    if frame[start - 2 * row:start] != background or frame[stop:stop + 2 * row] != background:
+        raise AssertionError(
+            "the rows around the light tile are not background: esp32sim rotated the frame "
+            f"further than TILE_BAND_ROWS {TILE_BAND_ROWS.start}-{TILE_BAND_ROWS.stop - 1} "
+            "allows, or the dashboard has changed (#215)"
+        )
+    return Counter(frame[start:stop])
