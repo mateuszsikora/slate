@@ -44,6 +44,7 @@ typedef struct pending {
     uint32_t id;
     int64_t deadline_us;
     slate_action_phase_t phase;
+    bool no_change; /* the confirmed state already is what the action asks for */
 } pending_t;
 
 static SemaphoreHandle_t s_lock;
@@ -437,6 +438,11 @@ esp_err_t slate_action_dispatch(const slate_action_request_t *request, uint32_t 
     fresh->optimistic = optimistic;
     fresh->phase = SLATE_ACTION_PENDING;
     fresh->deadline_us = esp_timer_get_time() + ACTION_TIMEOUT_US;
+    /* A stop sent to a cover at rest, or power set to what it already is,
+     * changes nothing a provider would report, so no snapshot is coming to
+     * confirm it. Delivery is all the confirmation there will be. */
+    const slate_snapshot_t confirmed = {.kind = resource.kind, .state = resource.state};
+    fresh->no_change = snapshot_matches(fresh, &confirmed);
 
     slate_action_dispatch_fn dispatch = NULL;
     void *dispatch_ctx = NULL;
@@ -504,6 +510,11 @@ void slate_action_result(const char *provider, uint32_t id, bool success, const 
     } else if (pending->kind == SLATE_KIND_SCENE && pending->action == SLATE_ACTION_ACTIVATE) {
         pending->phase = SLATE_ACTION_SUCCESS;
         pending->deadline_us = esp_timer_get_time() + SUCCESS_VISIBLE_US;
+        changed = true;
+    } else if (pending->no_change) {
+        /* No snapshot will follow an action that changes nothing, so delivery
+         * confirms it; waiting would end in a timeout shown as a failure. */
+        remove_locked(pending);
         changed = true;
     } else {
         /* Stateful success deliberately leaves the entry unchanged: delivery
@@ -755,6 +766,23 @@ esp_err_t slate_action_selftest(void)
     CHECK(slate_state_publish(PROVIDER, &lamp) == ESP_OK, "matching real state published");
     slate_action_feedback(PROVIDER, LIGHT, &feedback);
     CHECK(feedback.phase == SLATE_ACTION_IDLE, "matching state clears pending");
+
+    const slate_action_request_t already_off = {
+        .provider = PROVIDER,
+        .resource = LIGHT,
+        .action = SLATE_ACTION_SET_POWER,
+        .value_type = SLATE_ACTION_VALUE_BOOL,
+        .value.boolean = false,
+    };
+    uint32_t no_change_id = 0;
+    CHECK(slate_action_dispatch(&already_off, &no_change_id) == ESP_OK &&
+              slate_action_feedback(PROVIDER, LIGHT, &feedback) == ESP_OK &&
+              feedback.phase == SLATE_ACTION_PENDING,
+          "an action that changes nothing is still pending until delivered");
+    slate_action_result(PROVIDER, no_change_id, true, NULL);
+    slate_action_feedback(PROVIDER, LIGHT, &feedback);
+    CHECK(feedback.phase == SLATE_ACTION_IDLE,
+          "and its delivery confirms it, since no snapshot will");
 
     uint32_t disagree_id = 0;
     CHECK(slate_action_dispatch(&request, &disagree_id) == ESP_OK,
