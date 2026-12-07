@@ -695,6 +695,10 @@ static void start_api(void)
         ESP_LOGE(TAG, "development OTA unavailable: %s — continuing", esp_err_to_name(err));
     }
 
+#ifdef SLATE_OTA_SELFTEST
+    slate_ota_selftest();
+#endif
+
     /* §11.4's release channel, beside the endpoint it has nothing else in
      * common with. Its first look at the manifest is a minute from now, by
      * which time start_network() below has had the station up for most of it;
@@ -703,6 +707,10 @@ static void start_api(void)
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "release updates unavailable: %s — continuing", esp_err_to_name(err));
     }
+
+#ifdef SLATE_UPDATE_SELFTEST
+    slate_update_selftest();
+#endif
 
     /* §11.3's other half of the same idea: OTA is how firmware gets onto a panel
      * that has no cable, and this is how the reason it crashed gets off one. The

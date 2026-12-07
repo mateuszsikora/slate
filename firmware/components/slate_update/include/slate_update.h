@@ -121,6 +121,17 @@ extern "C" {
  */
 esp_err_t slate_update_init(void);
 
+#ifdef SLATE_UPDATE_SELFTEST
+/**
+ * @brief Check the version order and the manifest rules against fixtures.
+ *
+ * Built only with `-DSLATE_UPDATE_SELFTEST=1`. Needs no network and changes
+ * nothing: it calls the parsers, not the routes or the worker. Logs one line
+ * per check and `selftest: N failure(s)`.
+ */
+esp_err_t slate_update_selftest(void);
+#endif
+
 #ifdef __cplusplus
 }
 #endif

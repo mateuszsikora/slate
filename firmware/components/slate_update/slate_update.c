@@ -1360,3 +1360,114 @@ esp_err_t slate_update_init(void)
              s_update.scheduled ? "on" : "off");
     return ESP_OK;
 }
+
+#ifdef SLATE_UPDATE_SELFTEST
+
+/*
+ * What decides whether a panel is offered an image, checked without a network:
+ * the version order, the manifest's five fields and the four rules that refuse
+ * one. A mistake here offers a downgrade or the wrong board's firmware, and the
+ * only other way to find it is a release.
+ */
+esp_err_t slate_update_selftest(void)
+{
+    int failures = 0;
+#define CHECK(condition, name)                                                \
+    do {                                                                      \
+        bool passed_ = (condition);                                           \
+        failures += !passed_;                                                 \
+        ESP_LOGI(TAG, "selftest: %-48s %s", name, passed_ ? "PASS" : "FAIL"); \
+    } while (0)
+
+    version_t release = parse_version("1.2.0");
+    version_t candidate = parse_version("1.2.0-rc.1");
+    CHECK(release.valid && release.major == 1 && release.minor == 2 && release.patch == 0 &&
+              !release.prerelease,
+          "a release version parses");
+    CHECK(candidate.valid && candidate.prerelease, "a prerelease version parses");
+    CHECK(!parse_version("1.2").valid && !parse_version("1.2.0.4").valid &&
+              !parse_version("1.2.0rc1").valid && !parse_version("v1.2.0").valid &&
+              !parse_version("1..0").valid && !parse_version("").valid &&
+              !parse_version(NULL).valid,
+          "a shape the release workflow refuses is no version");
+
+    version_t v1_2_1 = parse_version("1.2.1");
+    version_t v1_10_0 = parse_version("1.10.0");
+    version_t v1_9_9 = parse_version("1.9.9");
+    version_t v1_1_9 = parse_version("1.1.9");
+    version_t rc2 = parse_version("1.2.0-rc.2");
+    version_t development = parse_version("d81fdc4-dirty");
+    CHECK(is_newer(&v1_2_1, &release) && is_newer(&v1_10_0, &v1_9_9) &&
+              !is_newer(&v1_1_9, &release) && !is_newer(&release, &release),
+          "versions compare by number, not by text");
+    CHECK(is_newer(&release, &candidate) && !is_newer(&candidate, &release) &&
+              !is_newer(&rc2, &candidate),
+          "a release beats its prerelease; prereleases are not ordered");
+    CHECK(is_newer(&release, &development) && !is_newer(&development, &release),
+          "a development build is offered any release, never as one");
+
+    CHECK(read_window(5000) == READ_BYTES && read_window(100) == 100 && read_window(0) == 0,
+          "a read never asks past the end or for a whole buffer");
+
+    static const char SHA[] =
+        "0123456789abcdef0123456789ABCDEF0123456789abcdef0123456789abcdef";
+    static const char TEMPLATE[] =
+        "{\"version\":\"%s\",\"board\":\"%s\",\"url\":\"%s\",\"sha256\":\"%s\","
+        "\"min_schema\":%d}";
+    static const char URL[] = "https://example.invalid/slate.bin";
+    char manifest[512];
+    release_t parsed;
+    const char *error = NULL;
+
+#define MANIFEST(version, board, url, sha, schema)                                   \
+    (snprintf(manifest, sizeof(manifest), TEMPLATE, version, board, url, sha, schema), \
+     error = NULL, parse_manifest(manifest, strlen(manifest), &parsed, &error))
+#define REFUSED_AS(code) (error != NULL && strcmp(error, code) == 0)
+
+    CHECK(MANIFEST("1.2.0", SLATE_API_MODEL_ID, URL, SHA, 1) &&
+              strcmp(parsed.version, "1.2.0") == 0 && strcmp(parsed.url, URL) == 0 &&
+              strcmp(parsed.sha256, SHA) == 0 && parsed.min_schema == 1,
+          "a complete manifest is accepted as written");
+    CHECK(!MANIFEST("1.2.0", "esp32-devkit", URL, SHA, 1) && REFUSED_AS("board_mismatch"),
+          "another board's manifest is refused");
+    CHECK(!MANIFEST("1.2.0", SLATE_API_MODEL_ID, URL, SHA, SLATE_CONFIG_SCHEMA_MAX + 1) &&
+              REFUSED_AS("schema_too_new"),
+          "a release that needs a newer schema is refused");
+    CHECK(!MANIFEST("1.2.0", SLATE_API_MODEL_ID, "http://example.invalid/slate.bin", SHA, 1) &&
+              REFUSED_AS("insecure_url"),
+          "an image URL without TLS is refused");
+    CHECK(!MANIFEST("1.2.0", SLATE_API_MODEL_ID, URL, SHA + 1, 1) &&
+              REFUSED_AS("manifest_invalid") &&
+              !MANIFEST("1.2.0", SLATE_API_MODEL_ID, URL,
+                        "z123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", 1) &&
+              REFUSED_AS("manifest_invalid"),
+          "a checksum that is not 64 hex digits is refused");
+    CHECK(!MANIFEST("1.2", SLATE_API_MODEL_ID, URL, SHA, 1) && REFUSED_AS("manifest_invalid") &&
+              !MANIFEST("1.2.0", SLATE_API_MODEL_ID, URL, SHA, 0) &&
+              REFUSED_AS("manifest_invalid"),
+          "an unparseable version or schema 0 is refused");
+    CHECK(!MANIFEST("1.2.0-a-tag-too-long-for-the-app-desc", SLATE_API_MODEL_ID, URL, SHA, 1) &&
+              REFUSED_AS("manifest_invalid"),
+          "a version longer than an image can carry is refused");
+
+    static const char MISSING_URL[] =
+        "{\"version\":\"1.2.0\",\"board\":\"" SLATE_API_MODEL_ID "\",\"sha256\":\"x\","
+        "\"min_schema\":1}";
+    error = NULL;
+    CHECK(!parse_manifest(MISSING_URL, strlen(MISSING_URL), &parsed, &error) &&
+              REFUSED_AS("manifest_invalid"),
+          "a manifest without a field is refused");
+    static const char PAGE[] = "<!doctype html><title>Not Found</title>";
+    error = NULL;
+    CHECK(!parse_manifest(PAGE, strlen(PAGE), &parsed, &error) &&
+              REFUSED_AS("manifest_invalid"),
+          "a web page is not a manifest");
+
+#undef REFUSED_AS
+#undef MANIFEST
+#undef CHECK
+    ESP_LOGI(TAG, "selftest: %d failure(s)", failures);
+    return failures == 0 ? ESP_OK : ESP_FAIL;
+}
+
+#endif /* SLATE_UPDATE_SELFTEST */

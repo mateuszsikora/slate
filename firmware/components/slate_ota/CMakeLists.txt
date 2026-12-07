@@ -14,3 +14,7 @@ idf_component_register(
     REQUIRES slate_api app_update bootloader_support esp_app_format esp_netif esp_partition
              esp_system esp_timer freertos json lwip
 )
+
+if(DEFINED SLATE_OTA_SELFTEST)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE SLATE_OTA_SELFTEST=${SLATE_OTA_SELFTEST})
+endif()

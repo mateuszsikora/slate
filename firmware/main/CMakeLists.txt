@@ -68,6 +68,13 @@ idf_component_register(
 #                              behavior and dark-touch consumption at boot.
 #   -DSLATE_TIME_SELFTEST=1    resolve Europe/Warsaw and verify both sides of
 #                              its 2026 daylight-saving boundaries at boot.
+#   -DSLATE_OTA_SELFTEST=1     check the image recognition an upload passes
+#                              before anything is erased, against the running
+#                              image and altered copies of its first bytes.
+#                              Reads flash, writes nothing, needs no network.
+#   -DSLATE_UPDATE_SELFTEST=1  check the release channel's version order and
+#                              manifest rules (board, schema, TLS, checksum)
+#                              against fixtures. Needs no network.
 #   -DSLATE_OTA_ROLLBACK_SELFTEST=1
 #                              panic before API/network startup, but only when
 #                              the running image is pending verification. OTA
@@ -96,7 +103,7 @@ foreach(knob SLATE_STORE_SELFTEST SLATE_API_SELFTEST SLATE_WS_SELFTEST SLATE_STA
              SLATE_DIRECT_SELFTEST SLATE_ACTION_SELFTEST SLATE_CONFIG_API_SELFTEST SLATE_HA_SELFTEST
              SLATE_SHELLY_SELFTEST SLATE_ONKYO_SELFTEST
              SLATE_TUYA_SELFTEST
-             SLATE_OTA_ROLLBACK_SELFTEST
+             SLATE_OTA_SELFTEST SLATE_UPDATE_SELFTEST SLATE_OTA_ROLLBACK_SELFTEST
              SLATE_DISPLAY_SELFTEST
              SLATE_UI_SELFTEST SLATE_UI_LEAK_BYTES SLATE_BRIGHTNESS_SELFTEST SLATE_TIME_SELFTEST
              SLATE_COREDUMP_SELFTEST SLATE_SETUP_AP_PASSWORD)

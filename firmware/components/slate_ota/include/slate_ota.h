@@ -139,6 +139,17 @@ esp_err_t slate_ota_init(void);
  */
 esp_err_t slate_ota_start_boot_health(void);
 
+#ifdef SLATE_OTA_SELFTEST
+/**
+ * @brief Check slate_ota_image_prefix() against the running image and altered
+ * copies of its first bytes.
+ *
+ * Built only with `-DSLATE_OTA_SELFTEST=1`. Reads the running partition and
+ * writes nothing. Logs one line per check and `selftest: N failure(s)`.
+ */
+esp_err_t slate_ota_selftest(void);
+#endif
+
 #ifdef __cplusplus
 }
 #endif
