@@ -233,13 +233,14 @@ render the nearest variant they do have.
 | Size | Renders | Touch |
 |------|---------|-------|
 | 1×1 | icon, name, state dot | `toggle` |
-| 2×1 | icon, name, brightness %, slider | `set_brightness` |
-| 2×2 | large icon, brightness, colour temperature where supported | `set_brightness`, `set_color_temperature` |
+| 2×1 | icon, name, brightness %, slider | `toggle` (tap the icon), `set_brightness` |
+| 2×2 | large icon, brightness, colour temperature where supported | `toggle` (tap the icon), `set_brightness`, `set_color_temperature` |
 
 Controls the resource does not advertise are hidden rather than shown inert. A
-1×2 tile renders the 1×1 variant and a 4×1 tile the 2×1 variant. Only the 1×1
-and 1×2 tiles toggle: at 2×1, 4×1 and 2×2 a tap does nothing, so a light with no
-brightness capability has no control at those sizes and belongs on a 1×1 tile.
+1×2 tile renders the 1×1 variant and a 4×1 tile the 2×1 variant. A 1×1 or 1×2
+tile toggles when tapped anywhere. At 2×1, 4×1 and 2×2 only the icon toggles,
+and a slider responds only to a touch on its knob, so a tap anywhere else on
+the tile does nothing.
 
 ### `cover`
 
@@ -249,7 +250,8 @@ brightness capability has no control at those sizes and belongs on a 1×1 tile.
 | 1×2 | icon, name, up/stop/down, position % | `open`, `stop`, `close` |
 | 2×1 | the same, horizontally | `open`, `stop`, `close` |
 
-Movement animates until the state settles.
+Movement animates until the state settles. Stop can be tapped whenever the
+resource advertises it, moving or not.
 
 ### `sensor`
 
@@ -307,7 +309,7 @@ grammar is `<host>/<role>:<index>`:
 
 | `role` | Component type | Reads |
 |--------|----------------|-------|
-| `switch` | `light` | the relay; a 1×1 tile toggles it |
+| `switch` | `light` | the relay; a tap toggles it |
 | `power` | `sensor` | instantaneous draw, W |
 | `voltage` | `sensor` | mains, V |
 | `temperature` | `sensor` | the device's own, °C |
@@ -318,10 +320,10 @@ is the channel, so a Plus 2PM is `switch:0` and `switch:1` while a single
 relay has only `:0`. Both Shelly generations use these ids; the panel discovers
 which dialect a host speaks and a dashboard never says.
 
-A relay advertises `toggle` and `set_power` and nothing else, so bind a
-`switch` to a 1×1 `light` tile. On a 2×1 tile the brightness slider is hidden
-rather than shown inert, as it is for any resource that does not advertise it,
-and a tap does not toggle, so the tile has no control at all.
+A relay advertises `toggle` and `set_power` and nothing else, so a 1×1 `light`
+tile fits it best. On a 2×1 tile the brightness slider is hidden rather than
+shown inert, as it is for any resource that does not advertise it, and only a
+tap on the icon toggles the relay.
 
 A role the device does not measure, such as `voltage` on an unmetered relay,
 never produces a value at all, so its tile keeps the placeholder naming
@@ -355,9 +357,9 @@ a binding names the device id directly:
 
 What maps onto the panel's tiles: lights (`toggle`, `set_power`, and — where
 the device declares the data points — brightness and colour temperature),
-covers (`open`, `stop`, `close`, and position where declared — `stop` is
-advertised, but a tile never sees a Tuya cover moving, so its stop button can
-never be tapped, and a 1×1 cover tile does not react to a tap), and sensors for
+covers (`open`, `stop`, `close`, and position where declared; `toggle` once a
+position has been read, which closes a cover that is open at all and opens a
+closed one, because a Tuya cover never reports moving), and sensors for
 temperature, humidity and metered power. A dual temperature/humidity sensor is
 two resources, because one resource carries one reading — the bare device id
 for temperature, `<device id>/humidity` for the other, and the picker offers
@@ -509,8 +511,7 @@ look like a lamp.
 **Size it 2×1, not 2×2.** Both draw the slider, but the 2×2 variant captions it
 `BRIGHTNESS` — the caption is a component talking about lights, and on a
 receiver it is simply the wrong word. The 2×1 variant is the same control with
-no caption at all. Neither size turns the receiver on or off; a second, 1×1
-`light` tile bound to the same `main` does.
+no caption at all. A tap on either size's icon turns the receiver on or off.
 
 `mute` is a scene: it flashes when tapped and shows nothing afterwards. Bind
 `volume` next to it, which reads `Muted` while mute is on.

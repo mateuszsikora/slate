@@ -10,7 +10,7 @@ For anyone who changes code here and has to say how it was verified. It lists ev
 | External API reference client | `python3 -m unittest discover -s tools/direct -p 'test_*.py'` | Python 3 | no |
 | Documentation check | `python3 -m unittest discover -s tools/docs -p 'test_*.py'` | Python 3 and git | yes, the `docs` job |
 | Firmware scenarios (esp32tl) | `build/esp32tl-venv/bin/pytest firmware/tests/esp32tl --esp32tl-backend esp32sim` | Prepared runtime and a built development image; [setup](../features/firmware-testing-user.md). No panel. | no |
-| Firmware self-tests | a self-test build, flashed, and its boot log read | ESP-IDF and a panel | compiled only, 13 of 18 |
+| Firmware self-tests | a self-test build, flashed, and its boot log read | ESP-IDF and a panel | compiled only, 16 of 20 |
 | Milestone acceptance | the procedure in [m1-exit-test.md](../m1-exit-test.md) | a panel | no |
 
 ## Editor tests
@@ -49,6 +49,6 @@ Three traps, each of which has cost a measurement:
 
 - **An empty value does not turn a self-test off.** The components test `if(DEFINED SLATE_<X>_SELFTEST)`, so `-DSLATE_<X>_SELFTEST=` leaves it defined, CMake's cache keeps it, and the image goes on running tests at every boot. Never build a self-test in `build/`; `grep SELFTEST firmware/build/CMakeCache.txt` shows whether one is there.
 - **Self-tests pile up in a shared directory.** Building one flag and then another in the same directory gives an image with both, and its summary no longer speaks for one component. One directory per flag.
-- **CI compiles 13 of the 18.** The `firmware (development)` job compiles the self-tests its workflow lists; `SLATE_ONKYO_SELFTEST`, `SLATE_SHELLY_SELFTEST`, `SLATE_STORE_SELFTEST`, `SLATE_TIME_SELFTEST` and `SLATE_OTA_ROLLBACK_SELFTEST` are in no CI build. Compiling is all CI does with any of them: none runs without a panel.
+- **CI compiles 16 of the 20.** The `firmware (development)` job compiles the self-tests its workflow lists; `SLATE_ONKYO_SELFTEST`, `SLATE_SHELLY_SELFTEST`, `SLATE_STORE_SELFTEST` and `SLATE_TIME_SELFTEST` are in no CI build. Compiling is all CI does with any of them: none runs without a panel.
 
 Put the panel back on a build without self-tests when you are done.

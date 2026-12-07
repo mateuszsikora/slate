@@ -269,6 +269,40 @@ static bool snapshot_matches(const pending_t *pending, const slate_snapshot_t *s
     return false;
 }
 
+/**
+ * Whether the confirmed state already is everything @p pending asks for, motion
+ * included. Stricter than snapshot_matches(), which accepts an endpoint position
+ * as the answer to open or close whatever the cover is doing: a cover at 100
+ * that is closing has not done what an open asks.
+ */
+static bool already_holds(const pending_t *pending, const slate_state_value_t *confirmed)
+{
+    const slate_cover_state_t *cover = &confirmed->cover;
+    switch (pending->action) {
+    case SLATE_ACTION_SET_POWER:
+        return pending->kind == SLATE_KIND_LIGHT &&
+               confirmed->light.on == pending->optimistic.light.on;
+    case SLATE_ACTION_SET_BRIGHTNESS:
+        return confirmed->light.brightness == pending->optimistic.light.brightness;
+    case SLATE_ACTION_SET_COLOR_TEMPERATURE:
+        return confirmed->light.color_temperature ==
+               pending->optimistic.light.color_temperature;
+    case SLATE_ACTION_STOP:
+        return cover->motion == SLATE_COVER_IDLE;
+    case SLATE_ACTION_OPEN:
+        return cover->motion == SLATE_COVER_OPENING ||
+               (cover->motion == SLATE_COVER_IDLE && cover->position == 100);
+    case SLATE_ACTION_CLOSE:
+        return cover->motion == SLATE_COVER_CLOSING ||
+               (cover->motion == SLATE_COVER_IDLE && cover->position == 0);
+    case SLATE_ACTION_SET_POSITION:
+        return cover->motion == SLATE_COVER_IDLE &&
+               cover->position == pending->optimistic.cover.position;
+    default:
+        return false; /* toggle always asks for a change; scenes are handled apart */
+    }
+}
+
 static void state_published(void *ctx, const char *provider, const slate_snapshot_t *snapshot)
 {
     (void) ctx;
@@ -491,6 +525,29 @@ void slate_action_result(const char *provider, uint32_t id, bool success, const 
         return;
     }
 
+    /* An action that asks for the state the resource already reports, such as
+     * a stop sent to a cover at rest, makes no provider publish anything, so a
+     * successful delivery is the only confirmation it will get. The confirmed
+     * state is read now rather than at dispatch: a publication that landed in
+     * between would otherwise leave a stale answer behind. It is read outside
+     * this lock, and the entry is looked up again before it is removed. */
+    bool holds = false;
+    if (success) {
+        pending_t copy = {0};
+        bool found = false;
+        LOCK();
+        pending_t *candidate = find_id(provider, id);
+        if (candidate != NULL && candidate->phase == SLATE_ACTION_PENDING) {
+            copy = *candidate;
+            found = true;
+        }
+        UNLOCK();
+        slate_resource_t resource;
+        holds = found && copy.kind != SLATE_KIND_SCENE &&
+                slate_state_get(copy.provider, copy.resource, &resource) == ESP_OK &&
+                resource.kind == copy.kind && already_holds(&copy, &resource.state);
+    }
+
     bool changed = false;
     bool ignored = false;
     LOCK();
@@ -504,6 +561,9 @@ void slate_action_result(const char *provider, uint32_t id, bool success, const 
     } else if (pending->kind == SLATE_KIND_SCENE && pending->action == SLATE_ACTION_ACTIVATE) {
         pending->phase = SLATE_ACTION_SUCCESS;
         pending->deadline_us = esp_timer_get_time() + SUCCESS_VISIBLE_US;
+        changed = true;
+    } else if (holds) {
+        remove_locked(pending);
         changed = true;
     } else {
         /* Stateful success deliberately leaves the entry unchanged: delivery
@@ -641,6 +701,7 @@ esp_err_t slate_action_selftest(void)
     static const char *PROVIDER = "action-test";
     static const char *LIGHT = "lamp";
     static const char *SCENE = "relax";
+    static const char *BLIND = "blind";
     static fixture_t fixture;
     memset(&fixture, 0, sizeof(fixture));
     fixture.result = ESP_OK;
@@ -655,6 +716,7 @@ esp_err_t slate_action_selftest(void)
     const slate_binding_t bindings[] = {
         {.provider = PROVIDER, .resource = LIGHT, .kind = SLATE_KIND_LIGHT},
         {.provider = PROVIDER, .resource = SCENE, .kind = SLATE_KIND_SCENE},
+        {.provider = PROVIDER, .resource = BLIND, .kind = SLATE_KIND_COVER},
     };
     slate_snapshot_t lamp = {
         .resource = LIGHT,
@@ -755,6 +817,58 @@ esp_err_t slate_action_selftest(void)
     CHECK(slate_state_publish(PROVIDER, &lamp) == ESP_OK, "matching real state published");
     slate_action_feedback(PROVIDER, LIGHT, &feedback);
     CHECK(feedback.phase == SLATE_ACTION_IDLE, "matching state clears pending");
+
+    const slate_action_request_t already_off = {
+        .provider = PROVIDER,
+        .resource = LIGHT,
+        .action = SLATE_ACTION_SET_POWER,
+        .value_type = SLATE_ACTION_VALUE_BOOL,
+        .value.boolean = false,
+    };
+    uint32_t no_change_id = 0;
+    CHECK(slate_action_dispatch(&already_off, &no_change_id) == ESP_OK &&
+              slate_action_feedback(PROVIDER, LIGHT, &feedback) == ESP_OK &&
+              feedback.phase == SLATE_ACTION_PENDING,
+          "an action that changes nothing is still pending until delivered");
+    slate_action_result(PROVIDER, no_change_id, true, NULL);
+    slate_action_feedback(PROVIDER, LIGHT, &feedback);
+    CHECK(feedback.phase == SLATE_ACTION_IDLE,
+          "and its delivery confirms it, since no snapshot will");
+
+    /* Open at the top while closing is a change, however the position reads. */
+    slate_snapshot_t blind = {
+        .resource = BLIND,
+        .kind = SLATE_KIND_COVER,
+        .available = true,
+        .capabilities.actions = (1u << SLATE_ACTION_OPEN) | (1u << SLATE_ACTION_STOP) |
+                                (1u << SLATE_ACTION_CLOSE),
+        .state.cover = {.position = 100, .motion = SLATE_COVER_CLOSING},
+    };
+    const slate_action_request_t open_blind = {
+        .provider = PROVIDER, .resource = BLIND, .action = SLATE_ACTION_OPEN,
+    };
+    const slate_action_request_t stop_blind = {
+        .provider = PROVIDER, .resource = BLIND, .action = SLATE_ACTION_STOP,
+    };
+    uint32_t blind_id = 0;
+    CHECK(slate_state_publish(PROVIDER, &blind) == ESP_OK &&
+              slate_action_dispatch(&open_blind, &blind_id) == ESP_OK,
+          "open dispatched to a cover closing from the top");
+    slate_action_result(PROVIDER, blind_id, true, NULL);
+    slate_action_feedback(PROVIDER, BLIND, &feedback);
+    CHECK(feedback.phase == SLATE_ACTION_PENDING,
+          "and its delivery does not confirm it: the cover must reverse");
+    blind.state.cover.motion = SLATE_COVER_IDLE;
+    CHECK(slate_state_publish(PROVIDER, &blind) == ESP_OK &&
+              slate_action_feedback(PROVIDER, BLIND, &feedback) == ESP_OK &&
+              feedback.phase == SLATE_ACTION_IDLE,
+          "a snapshot still settles it");
+    CHECK(slate_action_dispatch(&stop_blind, &blind_id) == ESP_OK,
+          "stop dispatched to a cover at rest");
+    slate_action_result(PROVIDER, blind_id, true, NULL);
+    slate_action_feedback(PROVIDER, BLIND, &feedback);
+    CHECK(feedback.phase == SLATE_ACTION_IDLE,
+          "and its delivery confirms it");
 
     uint32_t disagree_id = 0;
     CHECK(slate_action_dispatch(&request, &disagree_id) == ESP_OK,

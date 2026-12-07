@@ -51,13 +51,13 @@ What each kind of device becomes:
 | In the app | On the panel | What a tile can do |
 |---|---|---|
 | Light | `light` | on and off; brightness and colour temperature when the device has them |
-| Curtain or blind | `cover` | open and close; shows the position when the device reports it |
+| Curtain or blind | `cover` | open, stop and close; shows the position when the device reports it |
 | Temperature and humidity sensor | two `sensor` entries: `<name>` for temperature in °C and `<name> humidity` in % | read only |
 | Plug that measures power | `sensor`, power in W | read only: the panel cannot switch the plug |
 
 - A plug that does not measure power, and any other kind of device, does not appear in the list.
 - Colour temperature is shown in kelvin on a 2700 to 6500 K scale, an approximation: Tuya does not say what a bulb's real range is.
-- On a `cover` tile, the stop button cannot be tapped and a 1×1 cover tile does not react to a tap, because the panel never sees a Tuya cover moving and Tuya covers do not offer a toggle.
+- A 1×1 `cover` tile works for a cover that takes open and close commands and reports its position. The panel never sees a Tuya cover moving, so a tap goes by the last position it read: a closed cover opens, and one that is open at all closes. That position can be a few seconds old: if the app or a wall switch moved the cover since, the tap can go the other way. A second tap while the cover travels does not stop it: one going down normally keeps going down, and one going up from closed turns around once the panel has read a position above 0. To stop a cover, use a 1×2 or 2×1 tile, which has a stop button. A cover without position or commands cannot be operated from a 1×1 tile at all. TODO(owner): confirm that a supported cover reports `percent_state` 0 when closed; the 1×1 direction depends on it, and a cover that reports the inverse would get the opposite command.
 - A tile without its own `label` shows the name the device had in the app when the panel first read it after starting. A rename in the app shows after the panel restarts.
 
 ## What you see

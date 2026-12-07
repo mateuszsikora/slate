@@ -30,13 +30,13 @@ There is no Shelly section in **Integrations** and nothing to connect there. Bef
 | `voltage` | Sensor | mains voltage, in V | second generation only |
 | `temperature` | Sensor | the channel's temperature, in °C | second generation only |
 
-Bind a relay to a **1×1** Light tile. A 1×1 tile switches the relay when tapped. At 2×1 and 2×2 the tile shows whether the relay is on but does not respond to a tap, and has no slider, because a relay has no brightness.
+Bind a relay to a **1×1** Light tile, which switches the relay when tapped anywhere. A 2×1 or 2×2 tile works too, but only its icon switches the relay, and the rest of it stays empty: it has no slider, because a relay has no brightness.
 
 One device can feed many tiles: `192.168.1.51/switch:0` on one tile and `192.168.1.51/power:0` on the one beside it are read together.
 
 ## Switch a relay
 
-Tap the 1×1 tile. The tile changes at once and pulses while the panel waits for the relay; the panel then reads the relay back and the pulse stops. If the relay does not confirm within 3 seconds, or cannot be reached, the tile goes back to the state it showed before and gets a warning-coloured outline for a moment.
+Tap the 1×1 tile, or the icon of a larger one. The tile changes at once and pulses while the panel waits for the relay; the panel then reads the relay back and the pulse stops. If the relay does not confirm within 3 seconds, or cannot be reached, the tile goes back to the state it showed before and gets a warning-coloured outline for a moment.
 
 Switching the relay any other way, with its own button, a wall switch or the Shelly app, shows on the panel within about 5 seconds, a little longer while other Shelly devices on the dashboard are not answering. Readings refresh at the same pace.
 

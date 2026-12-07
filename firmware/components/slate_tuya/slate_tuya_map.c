@@ -471,6 +471,11 @@ static esp_err_t map_cover_status(const slate_tuya_dps_t *dps, const cJSON *stat
             }
             out->state.cover.position = (int16_t) position;
             publishable = true;
+            /* Tuya has no toggle; the provider turns one into open or close
+             * from this position, so it is offered only once one is known. */
+            if (dps->has_control) {
+                out->capabilities.actions |= (uint16_t) (1u << SLATE_ACTION_TOGGLE);
+            }
         }
     }
     return publishable ? ESP_OK : ESP_ERR_NOT_FOUND;

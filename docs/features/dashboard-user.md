@@ -37,10 +37,10 @@ Each tile shows one device, called a resource, from one of your integrations. It
 | Tile | What it shows | What touch does |
 |---|---|---|
 | Light, 1×1 or 1×2 | bulb icon, name, a dot that is lit while the light is on | tap to switch on or off |
-| Light, 2×1 or 4×1 | icon, name, brightness in per cent, slider | drag the slider and let go to set the brightness; tapping the tile does nothing |
-| Light, 2×2 | large icon, name, `BRIGHTNESS` and `COLOUR TEMPERATURE` sliders with their values (`62%`, `2700 K`) | drag a slider and let go; tapping the tile does nothing |
+| Light, 2×1 or 4×1 | icon, name, brightness in per cent, slider | tap the icon to switch on or off; drag the slider's knob and let go to set the brightness |
+| Light, 2×2 | large icon, name, `BRIGHTNESS` and `COLOUR TEMPERATURE` sliders with their values (`62%`, `2700 K`) | tap the icon to switch on or off; drag a slider's knob and let go |
 | Cover, 1×1 | an icon that shows closed, part open or open, name, position | tap to open or close |
-| Cover, 1×2 or 2×1 | icon, name, position in per cent, up, stop and down buttons | up opens, down closes, stop is available only while the cover moves |
+| Cover, 1×2 or 2×1 | icon, name, position in per cent, up, stop and down buttons | up opens, down closes, stop stops it |
 | Sensor | the reading, large, with its unit and name; 2×1 and wider add an icon for the kind of reading | nothing; sensors are read-only |
 | Scene, 1×1 | icon and name | tap to activate |
 | Scene bar, 4×1 | two to five scene buttons side by side | tap a button to activate that scene |

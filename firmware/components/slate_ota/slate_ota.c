@@ -695,3 +695,64 @@ esp_err_t slate_ota_init(void)
     }
     return err;
 }
+
+#ifdef SLATE_OTA_SELFTEST
+
+/*
+ * The check that stands between an upload and an erased slot, against the one
+ * image this panel is sure to have: its own. Every altered copy below is
+ * something esp_ota_begin() would otherwise have erased a partition for.
+ */
+esp_err_t slate_ota_selftest(void)
+{
+    int failures = 0;
+#define CHECK(condition, name)                                                \
+    do {                                                                      \
+        bool passed_ = (condition);                                           \
+        failures += !passed_;                                                 \
+        ESP_LOGI(TAG, "selftest: %-48s %s", name, passed_ ? "PASS" : "FAIL"); \
+    } while (0)
+
+    CHECK(chunk_want(10000, 0) == CHUNK_BYTES && chunk_want(10000, 8192) == 1808 &&
+              chunk_want(10000, 10000) == 0,
+          "a read never asks past the end of the body");
+
+    uint8_t prefix[IMAGE_PREFIX_BYTES];
+    const esp_partition_t *running = esp_ota_get_running_partition();
+    bool read = running != NULL &&
+                esp_partition_read(running, 0, prefix, sizeof(prefix)) == ESP_OK;
+    const esp_app_desc_t *own = read ? slate_ota_image_prefix(prefix, sizeof(prefix)) : NULL;
+    CHECK(own != NULL && memcmp(own->version, esp_app_get_description()->version,
+                                sizeof(own->version)) == 0,
+          "the running image is recognised, with its version");
+    CHECK(slate_ota_image_prefix(prefix, sizeof(prefix) - 1) == NULL,
+          "a prefix one byte short is refused");
+
+    uint8_t altered[IMAGE_PREFIX_BYTES];
+    esp_image_header_t *header = (esp_image_header_t *) altered;
+    esp_app_desc_t *description =
+        (esp_app_desc_t *) (altered + sizeof(esp_image_header_t) +
+                            sizeof(esp_image_segment_header_t));
+
+    memcpy(altered, prefix, sizeof(altered));
+    header->magic ^= 0xFF;
+    CHECK(read && slate_ota_image_prefix(altered, sizeof(altered)) == NULL,
+          "a body without the image magic is refused");
+
+    memcpy(altered, prefix, sizeof(altered));
+    header->chip_id = ESP_CHIP_ID_ESP32;
+    CHECK(read && CONFIG_IDF_FIRMWARE_CHIP_ID != ESP_CHIP_ID_ESP32 &&
+              slate_ota_image_prefix(altered, sizeof(altered)) == NULL,
+          "an image for another chip is refused");
+
+    memcpy(altered, prefix, sizeof(altered));
+    description->magic_word ^= 1;
+    CHECK(read && slate_ota_image_prefix(altered, sizeof(altered)) == NULL,
+          "an image with no app description is refused");
+
+#undef CHECK
+    ESP_LOGI(TAG, "selftest: %d failure(s)", failures);
+    return failures == 0 ? ESP_OK : ESP_FAIL;
+}
+
+#endif /* SLATE_OTA_SELFTEST */

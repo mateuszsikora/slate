@@ -6,7 +6,7 @@
 
 The esp32tl pytest plugin provides a fresh `board` fixture for each case. In `slate_support.py`, `start()` declares a simulated access point, calls `provision()` to seed Slate's NVS settings, powers on the image, waits for DHCP and checks TCP port 80. `login()` obtains an administrator session through `/api/v1/session`; it does not bypass firmware authentication.
 
-`panel_parts()` declares minimal register devices before power-on. `setup_lamp()` publishes a dashboard, posts a confirmed light state and attaches a direct-provider WebSocket consumer. `tap()` supplies a GT911 point followed by a release report. The real touch driver and action bus handle it, and tests inspect commands, confirmed state and rendered tile pixels.
+`panel_parts()` declares minimal register devices before power-on. `setup_lamp()` publishes a dashboard, posts a confirmed light state and attaches a direct-provider WebSocket consumer; the tile is 1×1 and the state `lamp_state()` unless `size` and `state` say otherwise. `tap()` supplies a GT911 point followed by a release report. The real touch driver and action bus handle it, and tests inspect commands, confirmed state and rendered tile pixels.
 
 `esp32tl_watch_resets = true` enables the harness reset watcher before each test. A firmware-caused reset interrupts a condition wait with `UnexpectedReset`, including the boot reason and preceding console lines. Test-requested resets and power cycles remain allowed; an intentional firmware restart needs an explicit `board.watch_resets(allow=["ESP_RST_SW"])`. Fixed-duration `board.wait` calls report a reset at their end or an earlier harness turn. `no_firmware_panic` in `conftest.py` also checks console panic/assertion/abort output at teardown, including a panic that has not reset the chip.
 
@@ -53,7 +53,7 @@ The register model is deliberately small:
 
 | File under `firmware/tests/esp32tl/` | Coverage |
 |---|---|
-| `test_actions.py` | Touch → action → confirmation; refusal, absent reply, ACK without state, repeated pending taps, consumer disconnect and first-touch wake |
+| `test_actions.py` | Touch → action → confirmation; refusal, absent reply, ACK without state, repeated pending taps, consumer disconnect, first-touch wake, and a 2×1 light that toggles from its icon with the brightness unknown, at 0 or at 80, but not from a tap on its slider's track away from the knob |
 | `test_configuration.py` | Refused schema/overlap/duplicate IDs preserve configuration across reset; edit preview, explicit exit, expiry and persistence across power cycle |
 | `test_connectivity.py` | Boot-log replay and three status frames; WS authentication and ping/pong; Wi-Fi outage/recovery |
 | `test_dashboard.py` | Panel initialization, publication, screenshot and missing-panel negative control |

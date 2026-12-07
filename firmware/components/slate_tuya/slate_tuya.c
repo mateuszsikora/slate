@@ -726,6 +726,7 @@ static void run_action(const command_t *command)
     bool has_bool = false;
     bool bool_value = false;
     int32_t number = 0;
+    slate_action_t action = command->action;
     switch (command->action) {
     case SLATE_ACTION_SET_POWER:
         has_bool = command->value_type == SLATE_ACTION_VALUE_BOOL;
@@ -734,13 +735,26 @@ static void run_action(const command_t *command)
     case SLATE_ACTION_TOGGLE:
         /* Tuya has no toggle command; the target comes from the last published
          * state, which is the same thing a person looking at the tile knows. */
-        if (device->dps.cls != SLATE_TUYA_CLASS_LIGHT || !entry->ever_read) {
+        if (!entry->ever_read) {
             slate_action_result(SLATE_TUYA_PROVIDER_ID, command->action_id, false,
                                 "no_state");
             return;
         }
-        has_bool = true;
-        bool_value = !entry->last.light.on;
+        if (device->dps.cls == SLATE_TUYA_CLASS_LIGHT) {
+            has_bool = true;
+            bool_value = !entry->last.light.on;
+            break;
+        }
+        /* A cover never reports moving, so its toggle is the direction away
+         * from where it was last read: closed opens, anything else closes. The
+         * action bus predicts the same, so the tile does not flicker. */
+        if (device->dps.cls != SLATE_TUYA_CLASS_COVER ||
+            entry->last.cover.position == SLATE_STATE_ABSENT) {
+            slate_action_result(SLATE_TUYA_PROVIDER_ID, command->action_id, false,
+                                "no_state");
+            return;
+        }
+        action = entry->last.cover.position > 0 ? SLATE_ACTION_CLOSE : SLATE_ACTION_OPEN;
         break;
     case SLATE_ACTION_SET_BRIGHTNESS:
     case SLATE_ACTION_SET_COLOR_TEMPERATURE:
@@ -758,7 +772,7 @@ static void run_action(const command_t *command)
     }
 
     cJSON *body = NULL;
-    if (slate_tuya_map_command(&device->dps, command->action, has_bool, bool_value,
+    if (slate_tuya_map_command(&device->dps, action, has_bool, bool_value,
                                number, &body) != ESP_OK) {
         slate_action_result(SLATE_TUYA_PROVIDER_ID, command->action_id, false,
                             "unsupported_action");
@@ -1074,6 +1088,9 @@ static esp_err_t catalog_add(slate_resource_t *items, size_t *count,
             out->capabilities.actions = (uint16_t)((1u << SLATE_ACTION_OPEN) |
                                                    (1u << SLATE_ACTION_STOP) |
                                                    (1u << SLATE_ACTION_CLOSE));
+            if (dps->has_percent_state) {
+                out->capabilities.actions |= (uint16_t)(1u << SLATE_ACTION_TOGGLE);
+            }
         }
         if (dps->has_percent_control) {
             out->capabilities.actions |= (uint16_t)(1u << SLATE_ACTION_SET_POSITION);
@@ -2124,6 +2141,40 @@ esp_err_t slate_tuya_selftest(void)
           "the store refuses a resource nothing bound");
     cJSON_Delete(functions);
     cJSON_Delete(status);
+
+    /* A cover's toggle is the provider's own: offered only with a position to
+     * turn it into open or close. */
+    cJSON *cover_functions = cJSON_Parse(
+        "[{\"code\":\"control\",\"values\":\"{}\"}]");
+    cJSON *cover_status_schema = cJSON_Parse(
+        "[{\"code\":\"percent_state\",\"values\":\"{}\"}]");
+    cJSON *cover_at = cJSON_Parse("[{\"code\":\"percent_state\",\"value\":40}]");
+    cJSON *cover_unread = cJSON_Parse("[]");
+    slate_tuya_dps_t cover;
+    slate_snapshot_t positioned = {0};
+    slate_snapshot_t unpositioned = {0};
+    bool cover_mapped =
+        cover_functions != NULL && cover_status_schema != NULL && cover_at != NULL &&
+        cover_unread != NULL &&
+        slate_tuya_map_specification("cl", cover_functions, cover_status_schema, &cover) ==
+            ESP_OK &&
+        cover.has_control && cover.has_percent_state;
+    CHECK(cover_mapped &&
+              slate_tuya_map_status(&cover, cover_at, "bf2c1e00ab0f12face", "Blind",
+                                    &positioned) == ESP_OK &&
+              positioned.state.cover.position == 40 &&
+              slate_capabilities_have(&positioned.capabilities, SLATE_ACTION_TOGGLE) &&
+              slate_capabilities_have(&positioned.capabilities, SLATE_ACTION_STOP),
+          "a cover with a known position offers toggle");
+    CHECK(cover_mapped &&
+              slate_tuya_map_status(&cover, cover_unread, "bf2c1e00ab0f12face", "Blind",
+                                    &unpositioned) == ESP_OK &&
+              !slate_capabilities_have(&unpositioned.capabilities, SLATE_ACTION_TOGGLE),
+          "a cover with no position read offers no toggle");
+    cJSON_Delete(cover_unread);
+    cJSON_Delete(cover_at);
+    cJSON_Delete(cover_status_schema);
+    cJSON_Delete(cover_functions);
 
     /* The handover: dedupe by base device, humidity as a second entry, and
      * the carry-over of what a republish should not forget. */

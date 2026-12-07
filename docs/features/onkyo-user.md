@@ -25,13 +25,13 @@ There is no Onkyo section in **Integrations** and nothing to connect there. Befo
 | `<what>` | Tile | Name on the panel | Does |
 |---|---|---|---|
 | `main` | Light, 1×1 | `Receiver` | shows power; tap to turn the receiver on or off |
-| `main` | Light, 2×1 | `Receiver` | shows the volume with a slider; drag to set it |
+| `main` | Light, 2×1 | `Receiver` | shows the volume with a slider; drag to set it, tap the icon to turn the receiver on or off |
 | `input` | Sensor | `Source` | shows the selected input by name |
 | `volume` | Sensor | `Volume` | shows the volume number, or `Muted` while mute is on |
 | `input:<code>` | Scene | the input's name | selects that input |
 | `mute` | Scene | `Mute` | turns mute on or off |
 
-The same `main` can be bound to two tiles: a 1×1 for power and a 2×1 for volume. The 2×1 tile has no power control, and the 2×2 size shows the same slider captioned `BRIGHTNESS`, so use 2×1 for volume.
+One 2×1 `main` tile gives both power and volume. The 2×2 size shows the same slider captioned `BRIGHTNESS`, so use 2×1 for volume. A 1×1 `main` tile is power alone.
 
 A **Label override** replaces the name in the table. A Scene tile of 4×1 holds two to five buttons, which makes an input selector; each button shows its input's name.
 
@@ -50,7 +50,7 @@ A **Label override** replaces the name in the table. A Scene tile of 4×1 holds 
 
 ## Control the receiver
 
-- **Power.** Tap the 1×1 `main` tile. It pulses until the receiver confirms, normally within a fraction of a second.
+- **Power.** Tap the 1×1 `main` tile, or the icon of the 2×1 one. The tile pulses until the receiver confirms, normally within a fraction of a second.
 - **Volume.** Drag the 2×1 slider and let go. The slider position is sent as the receiver's own volume number, so 40% asks for volume 40. There is no ceiling of its own: the top of the slider asks for volume 100 or the loudest the receiver allows, whichever is lower. Setting a volume above 0 while the receiver is in standby turns it on first. Moving the slider to 0 does not turn it off. When the receiver's volume is above 100 the slider shows 100%.
 - **Input.** Tap an input button. A receiver in standby is turned on first.
 - **Mute.** Tap the `Mute` button. A scene button only flashes when tapped and keeps no state, so bind a `volume` Sensor beside it: it reads `Muted` while mute is on.
