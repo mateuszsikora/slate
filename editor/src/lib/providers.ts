@@ -1,8 +1,20 @@
+/** The name a person sees; the panel's badges use the same ones (`provider_display_name()` in slate_ui). */
 export function providerLabel(id: string): string {
   if (id === 'direct') return 'External API'
   if (id === 'ha') return 'Home Assistant'
+  if (id === 'shelly') return 'Shelly'
+  if (id === 'onkyo') return 'Onkyo'
   if (id === 'tuya') return 'Tuya'
   return id
+}
+
+/**
+ * Whether the provider is connected from a card in Integrations
+ * (`IntegrationsDialog.tsx`). The others are set up by binding a tile, so a
+ * card added there belongs here too.
+ */
+export function connectsInIntegrations(id: string): boolean {
+  return id === 'ha' || id === 'tuya'
 }
 
 export function providerReason(reason: string | undefined): string | null {

@@ -151,7 +151,7 @@ export function IntegrationsDialog({ client, providers, onChanged, onClose }: Pr
       setHaMessage('Home Assistant disconnected.')
       onChanged()
     } catch (error) {
-      setHaMessage(apiMessage(error, 'Home Assistant could not be disconnected.'))
+      setHaMessage(haDisconnectError(error))
     } finally {
       setHaBusy(false)
     }
@@ -489,6 +489,16 @@ function apiMessage(error: unknown, fallback: string): string {
   if (error.code === 'key_limit') return 'This panel already has four External API keys.'
   if (error.code === 'name_invalid') return 'Use a name between 1 and 32 characters.'
   return `${fallback} (${error.code})`
+}
+
+function haDisconnectError(error: unknown): string {
+  // `unreachable` is a refused connection as well as the 40 s timeout, and a
+  // panel that did receive the disconnect may still be working through tests
+  // queued ahead of it, so neither reading is a refusal.
+  if (error instanceof ApiError && error.code === 'unreachable') {
+    return 'The panel did not confirm the disconnect. If it received it, it may still finish; close and reopen Integrations to check.'
+  }
+  return apiMessage(error, 'Home Assistant could not be disconnected.')
 }
 
 function haError(error: unknown): string {

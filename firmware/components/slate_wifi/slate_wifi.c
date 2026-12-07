@@ -132,6 +132,10 @@ static char s_ip[16];
  * them. */
 static bool s_setup_requested;
 static slate_wifi_setup_reason_t s_setup_reason;
+/* Set by a restart — new credentials, or none — so the next request is posted
+ * even for the reason already up: the card describes one failure, and the
+ * same reason after another submission is a different failure. */
+static bool s_setup_restarted;
 
 /* --- The vocabulary ----------------------------------------------------- */
 
@@ -288,10 +292,13 @@ static void request_setup(slate_wifi_setup_reason_t reason)
     /* Re-posted when the reason changes even though the access point is
      * already up: #6 prints the reason, and a panel whose credentials were
      * just deleted must not keep showing "could not connect to <ssid>" for a
-     * network it no longer knows about. */
-    if (s_setup_requested && s_setup_reason == reason) {
+     * network it no longer knows about. Re-posted after a restart too, for
+     * the same reason: a second submission that fails must not leave the
+     * first one's network and error on the card. */
+    if (s_setup_requested && s_setup_reason == reason && !s_setup_restarted) {
         return;
     }
+    s_setup_restarted = false;
     s_setup_requested = true;
     s_setup_reason = reason;
 
@@ -1023,6 +1030,7 @@ static void reset_attempts(void)
     s_last_error = SLATE_WIFI_ERR_NONE;
     s_ip[0] = '\0';
     UNLOCK();
+    s_setup_restarted = true;
 }
 
 static void station_task(void *arg)

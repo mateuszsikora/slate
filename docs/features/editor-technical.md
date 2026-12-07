@@ -103,8 +103,9 @@ Every request goes to `/api/v1` on the page's origin (`ClientOptions.origin`, em
 | `identify()` | `POST /identify` | 5 s |
 | `factoryReset()` | `POST /factory_reset` | 30 s |
 | `resources(provider)` | `GET /resources?provider=<id>`, or the `ha` catalog | 5 s per request |
-| `haConfiguration()`, `discoverHomeAssistant()`, `disconnectHomeAssistant()` | `GET /ha`, `GET /ha/discover`, `DELETE /ha` | 5 s |
+| `haConfiguration()`, `discoverHomeAssistant()` | `GET /ha`, `GET /ha/discover` | 5 s |
 | `configureHomeAssistant(url, token)` | `POST /ha` | 20 s |
+| `disconnectHomeAssistant()` | `DELETE /ha`, which waits behind a credential test running and one waiting | 40 s |
 | `tuyaConfiguration()` | `GET /tuya` | 5 s |
 | `configureTuya(region, accessId, secret, uid)` | `POST /tuya` | 25 s |
 | `disconnectTuya()` | `DELETE /tuya` | 15 s |
@@ -114,7 +115,7 @@ Every request goes to `/api/v1` on the page's origin (`ClientOptions.origin`, em
 ### Other modules
 
 - `DeviceSocket(origin, token, handlers)` with `start()`, `stop()` and `setMode(mode)`; `SocketHandlers` has `onState`, `onStatus`, `onLog` and `onReloaded`. `ConnectionState` is `connecting`, `online`, `offline` or `unauthorized`.
-- `editor/src/lib/providers.ts`: `providerLabel(id)` names `direct` `External API`, `ha` `Home Assistant` and `tuya` `Tuya`, and any other id as itself; `providerReason(reason)` phrases a Tuya provider reason; `catalogPollDelay(attempt, elapsedMs)` gives the picker's next wait while a Tuya catalog is loading, or `null` once `CATALOG_LOADING_LIMIT_MS` is spent.
+- `editor/src/lib/providers.ts`: `providerLabel(id)` names `direct` `External API`, `ha` `Home Assistant`, `shelly` `Shelly`, `onkyo` `Onkyo` and `tuya` `Tuya`, and any other id as itself (the panel's badges use the same names, `provider_display_name()` in `slate_ui`); `providerReason(reason)` phrases a Tuya provider reason; `catalogPollDelay(attempt, elapsedMs)` gives the picker's next wait while a Tuya catalog is loading, or `null` once `CATALOG_LOADING_LIMIT_MS` is spent.
 - `editor/src/ui/`: `TopBar`, `Workspace` (which lays out `BarEditor`, `ComponentLibrary`, `DashboardGrid`, `Inspector` and `ConfigTransfer`), `DevicePanel`, `LogPanel`, `SettingsDialog`, `IntegrationsDialog`, `Unlock` and `Unreachable`. The library hands a component to the grid as drag data of type `application/x-slate-component`.
 
 ### Commands
@@ -222,7 +223,8 @@ Resource picker, from `ResourcePicker.tsx`:
 
 | Message | Cause |
 |---|---|
-| `<Provider> is not configured on this panel yet. Open Integrations to connect it.` | `provider_unconfigured` |
+| `<Provider> is not configured on this panel yet. Open Integrations to connect it.` | `ha` or `tuya`: `provider_unconfigured`, or `provider_unavailable` while the provider's status is `unconfigured` (the Home Assistant catalog relay answers that way with no credentials stored) |
+| `No <Provider> resource on the published dashboard is in use yet. Type its ID above and publish the dashboard. If you already have, check the ID: the panel ignores one it cannot read.` | any other provider (`shelly`, `onkyo`): the same causes. These providers drop a bound ID their `parse_resource()` rejects, so a dashboard whose only such binding is malformed leaves them `unconfigured` too |
 | `The panel did not answer. Resource IDs can still be entered manually.` | no response; for `tuya`: `The panel did not answer. Tuya resources must be chosen from its catalog.` |
 | `The <Provider> catalog is unavailable (<code>).` | any other `ApiError`, `malformed_catalog` included |
 | `The <Provider> catalog could not be loaded.` | an error that is not an `ApiError` |

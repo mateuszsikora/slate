@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import { ApiError, type Binding, type ProviderStatus, type Resource, type ResourceCatalog } from '../lib/api'
-import { catalogPollDelay, providerLabel } from '../lib/providers'
+import { catalogPollDelay, connectsInIntegrations, providerLabel } from '../lib/providers'
 
 interface Props {
   binding: Binding
@@ -30,6 +30,9 @@ export function ResourcePicker({
   const [resources, setResources] = useState<Resource[]>([])
   const [catalogState, setCatalogState] = useState<'idle' | 'loading' | 'refreshing' | 'ready' | 'error'>('idle')
   const [catalogMessage, setCatalogMessage] = useState('')
+  /* Kept raw and worded at render time, because the words depend on the
+   * provider's status, which can arrive after the request failed. */
+  const [catalogFailure, setCatalogFailure] = useState<unknown>(null)
   const [catalogRetry, setCatalogRetry] = useState(0)
   const [query, setQuery] = useState('')
   const [area, setArea] = useState('')
@@ -51,6 +54,7 @@ export function ResourcePicker({
     const load = async () => {
       setCatalogState('loading')
       setCatalogMessage('')
+      setCatalogFailure(null)
       const started = Date.now()
       try {
         // A catalog that says "loading" is asked again until it is ready or
@@ -83,7 +87,7 @@ export function ResourcePicker({
         if (!cancelled) {
           setResources([])
           setCatalogState('error')
-          setCatalogMessage(resourceError(error, provider))
+          setCatalogFailure(error)
         }
       }
     }
@@ -92,6 +96,10 @@ export function ResourcePicker({
       cancelled = true
     }
   }, [catalogRetry, provider, onLoadResources])
+
+  const providerStatus = providers.find((entry) => entry.id === provider)?.status
+  const errorMessage =
+    catalogFailure !== null ? resourceError(catalogFailure, provider, providerStatus) : catalogMessage
 
   const providerIds = Array.from(
     new Set([...providers.map((entry) => entry.id), binding.provider]),
@@ -147,7 +155,7 @@ export function ResourcePicker({
       {catalogState === 'refreshing' ? <p className="catalog-note">Showing saved resources while the Tuya catalog refreshes…</p> : null}
       {catalogState === 'error' ? (
         <div className="catalog-note catalog-note--error">
-          {catalogMessage}{' '}
+          {errorMessage}{' '}
           <button type="button" className="link" onClick={() => setCatalogRetry((value) => value + 1)}>
             Retry
           </button>
@@ -207,12 +215,21 @@ export function ResourcePicker({
   )
 }
 
-function resourceError(error: unknown, provider: string): string {
+
+function resourceError(error: unknown, provider: string, status: string | undefined): string {
   if (!(error instanceof ApiError)) {
     return `The ${providerLabel(provider)} catalog could not be loaded.`
   }
-  if (error.code === 'provider_unconfigured') {
-    return `${providerLabel(provider)} is not configured on this panel yet. Open Integrations to connect it.`
+  // Home Assistant's catalog is asked of the live connection, so with no
+  // credentials stored the panel answers provider_unavailable; the provider's
+  // status is what tells the two apart.
+  if (
+    error.code === 'provider_unconfigured' ||
+    (error.code === 'provider_unavailable' && status === 'unconfigured')
+  ) {
+    return connectsInIntegrations(provider)
+      ? `${providerLabel(provider)} is not configured on this panel yet. Open Integrations to connect it.`
+      : `No ${providerLabel(provider)} resource on the published dashboard is in use yet. Type its ID above and publish the dashboard. If you already have, check the ID: the panel ignores one it cannot read.`
   }
   if (error.code === 'unreachable') {
     return provider === 'tuya'

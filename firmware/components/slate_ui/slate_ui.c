@@ -487,14 +487,19 @@ static const char *provider_display_name(const slate_config_bar_item_t *item)
     if (strcmp(item->provider, "ha") == 0) {
         return "Home Assistant";
     }
+    /* The names the editor uses (editor/src/lib/providers.ts), so a badge and
+     * the provider it was picked from read the same. */
     if (strcmp(item->provider, "direct") == 0) {
-        return "Direct";
+        return "External API";
     }
     if (strcmp(item->provider, "shelly") == 0) {
         return "Shelly";
     }
     if (strcmp(item->provider, "onkyo") == 0) {
         return "Onkyo";
+    }
+    if (strcmp(item->provider, "tuya") == 0) {
+        return "Tuya";
     }
     return item->provider;
 }

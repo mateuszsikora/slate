@@ -669,10 +669,11 @@ esp_err_t slate_direct_start(void)
  * light. Everything on this side of them is real and reachable now — but not
  * from outside the device, because nothing binds a resource until #19 parses a
  * configuration, and an unbound panel answers every publication with §5.4's
- * `resource_not_bound`. So the fixture below is what a configuration will be,
- * and it stays bound after the checks run: `tools/direct/` is then a real client
- * talking to a real panel, which is a better test of a public contract (ADR-4)
- * than a loopback socket that shares the firmware's own idea of it.
+ * `resource_not_bound`. So the fixture below is what a configuration will be.
+ * It used to stay bound after the checks ran, for `tools/direct/` to talk to;
+ * since #19 the UI replaces it with the stored dashboard's bindings at start,
+ * so a client exercising `tools/direct/` needs a dashboard that binds its
+ * resource.
  *
  * The demonstration dispatch is the other half. With no tile (#22) nothing in
  * the firmware can originate a tap yet, so an attaching consumer is given one
@@ -805,7 +806,9 @@ esp_err_t slate_direct_selftest(void)
     };
     CHECK(esp_timer_create(&timer, &s_demo_timer) == ESP_OK, "demonstration dispatch armed");
 
-    ESP_LOGI(TAG, "selftest: %d failure(s); fixture left bound for tools/direct", failures);
+    /* No promise about the fixture: start_ui() runs next and binds the stored
+     * dashboard's set (or none) in its place. */
+    ESP_LOGI(TAG, "selftest: %d failure(s)", failures);
     return failures == 0 ? ESP_OK : ESP_FAIL;
 #undef CHECK
 }

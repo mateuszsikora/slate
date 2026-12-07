@@ -358,11 +358,19 @@ all.
 
 `GET /ha` returns `{"configured":true,"url":"http://…"}` or an unconfigured
 response with a null URL. It never returns the long-lived token. `DELETE /ha`
-answers `204`, removes that token and clears HA runtime state. It erases the
-stored credentials first and then asks the provider to reload: `500
-store_failed` means the erase failed, and `503 ha_busy` means the reload could
-not be queued. After `ha_busy` the credentials are already erased, but the
-connection that was open keeps running until the provider next reloads.
+answers `204`, removes that token and clears HA runtime state. It is queued
+behind any `POST /ha` already running or waiting, so it can take as long as the
+credential tests ahead of it (up to 12 seconds each, plus the reload after
+each). `503 ha_busy` means the queue was full, and `500 out_of_memory` that the
+request could not be queued; in both cases nothing was erased. `500
+store_failed` means an erase failed, so one of the two keys may be left. The
+provider reloads anyway: a connection that lost its token stops and `GET /ha`
+reports `configured: false`, although a URL left behind stays stored, unused,
+until the next `POST /ha` replaces it; a connection that kept its token is still
+reported configured and can be disconnected again. `500 reload_failed` means
+both keys were erased but the reload could not be queued: `GET /ha` reports
+`configured: false` while the previous connection runs until the provider next
+reloads or the panel restarts.
 
 The editor fetches the full configuration catalog in four stages: `entities`,
 `devices`, `areas`, then `states`. `POST /ha/catalog` with `{"stage":"entities"}`
@@ -767,9 +775,22 @@ tap reverting after three seconds. `success: false` reverts immediately, which
 is the better failure — a detached consumer fails actions at once rather than
 making the panel wait out the timeout.
 
+When the panel loses its Wi-Fi network, every TCP connection to its station
+address ends, the attached client's WebSocket included: ESP-IDF takes that
+address away on the disconnect, and lwIP aborts the connections that used it.
+A connection to the setup access point's own address is not one of them. Actions fail until a
+client connects and attaches again, so a consumer that should outlast an outage
+reconnects. Nothing reaches the client to say so, because the panel is off the
+network when it drops the connection, and the panel sends an External API
+session nothing between actions. A consumer that wants to notice a dead
+connection sends a WebSocket control ping now and then and treats a missing
+pong as a dead connection. The panel's HTTP server answers a control ping with a
+pong; it does not answer the JSON `ping` above.
+
 `tools/direct/agent.py` is a complete consumer in the standard library alone:
-attach, receive, apply, answer, publish. Run it against a panel with one bound
-light and every tap on that tile round-trips through it.
+connect, attach, publish, receive, apply, answer, publish, and reconnect. Run it
+against a panel with one bound light and every tap on that tile round-trips
+through it.
 
 ## The Shelly provider
 

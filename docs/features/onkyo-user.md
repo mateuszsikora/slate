@@ -13,12 +13,12 @@ There is no password to enter: receivers accept network control from anyone on t
 ## Add a receiver tile
 
 1. In the editor, add a component from **Components**: **Light** for the receiver itself, **Sensor** for the input or volume readout, **Scene** for input buttons or mute.
-2. In the **Inspector**, set **Provider** to `onkyo`. The list shows the provider with its current status, for example `onkyo — unconfigured` on a panel whose dashboard has no receiver tile yet.
+2. In the **Inspector**, set **Provider** to `Onkyo`. The list shows the provider with its current status, for example `Onkyo — unconfigured` on a panel whose dashboard has no receiver tile yet.
 3. In **Resource ID**, type `<address>/<what>`, for example `192.168.1.60/main`. The parts are below; the exact format is in [Which Onkyo roles can be bound](../CONFIGURATION.md#which-onkyo-roles-can-be-bound).
 4. For the receiver tile, set **Icon override** to `volume-high`, or the tile shows a light bulb.
 5. Click **Publish changes**.
 
-There is no Onkyo section in **Integrations** and nothing to connect there. Before the first receiver tile is published, the area under **Resource ID** says `onkyo is not configured on this panel yet. Open Integrations to connect it.`; ignore it, type the ID and publish. Once the receiver has answered, the same area lists the receiver resources already on the published dashboard, by name, so another tile bound to one of them can be picked from the list. Resources not yet on the dashboard are not listed; type their IDs.
+There is no Onkyo section in **Integrations** and nothing to connect there. Before the first receiver tile is published, the area under **Resource ID** says `No Onkyo resource on the published dashboard is in use yet. Type its ID above and publish the dashboard. If you already have, check the ID: the panel ignores one it cannot read.`; do that. If it still says so after publishing, the panel could not read any of the Onkyo IDs on the dashboard: check each against [What to bind](#what-to-bind) and [Input codes](#input-codes). Once the receiver has answered, the same area lists the receiver resources already on the published dashboard, by name, so another tile bound to one of them can be picked from the list. Resources not yet on the dashboard are not listed; type their IDs.
 
 ### What to bind
 
@@ -63,7 +63,7 @@ While the editor's **Preview** is on, taps on the panel do not reach any device.
 
 | Situation | Tiles | Panel bar | Editor |
 |---|---|---|---|
-| Every receiver connected and answering | current state | `PROVIDERS ONLINE` | `onkyo` with status `online` |
+| Every receiver connected and answering | current state | `PROVIDERS ONLINE` | `Onkyo` with status `online` |
 | Some receivers connected, or a receiver accepts the connection but never answers | tiles of the others dimmed; a receiver that never answered keeps the placeholder | `ONKYO DEGRADED` | `degraded` |
 | No receiver connected now, but one answered earlier | every receiver tile dimmed | `ONKYO OFFLINE` | `offline` |
 | The panel tried every receiver, none is connected, and none has ever answered | every receiver tile shows the placeholder | `ONKYO ERROR` | `error` |

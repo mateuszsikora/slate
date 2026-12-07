@@ -236,6 +236,11 @@ const FACTORY_RESET_TIMEOUT_MS = 30000
 /* Credential testing includes a WebSocket connection to Home Assistant. */
 const HA_CONFIGURATION_TIMEOUT_MS = 20000
 
+/* A disconnect runs on the same worker as credential tests, after whatever is
+ * there: at most a test running and one waiting, each up to 12 s of connection
+ * test plus the reload after it. Past this the panel may still finish it. */
+const HA_DISCONNECT_TIMEOUT_MS = 40000
+
 /* Tuya credential testing is a signed round trip to the Tuya cloud. */
 const TUYA_CONFIGURATION_TIMEOUT_MS = 25000
 const TUYA_DISCONNECT_TIMEOUT_MS = 15000
@@ -391,7 +396,12 @@ export class DeviceClient {
   }
 
   disconnectHomeAssistant(): Promise<void> {
-    return this.request<void>('DELETE', '/ha').then(() => this.invalidateHomeAssistantCatalog())
+    // Whatever the answer, the catalog is not trusted afterwards: an error
+    // other than ha_busy can follow an erase that has begun, and a disconnect
+    // the editor stopped waiting for can still finish on the panel.
+    return this.request<void>('DELETE', '/ha', { timeoutMs: HA_DISCONNECT_TIMEOUT_MS }).finally(() =>
+      this.invalidateHomeAssistantCatalog(),
+    )
   }
 
   tuyaConfiguration(): Promise<TuyaConfiguration> {

@@ -160,7 +160,7 @@ A tile fed by `direct` presents according to `slate_state`'s presentation rules 
 - **Feeder stopped, still on the network:** values stay `SLATE_PRESENT_OK` with no limit, because nothing expires them. A feeder that wants a tile to look stale has to publish `available: false`.
 - **No consumer:** `degraded`. The status bar's provider summary reads `DIRECT DEGRADED` when no bound provider is in a worse state, and every tap fails synchronously.
 - **Station down:** `offline`. The summary reads `DIRECT OFFLINE`, `direct` resources are `SLATE_PRESENT_STALE`, and pending actions fail.
-- **Consumer survives a station drop:** `network_changed(false)` clears `s_consumer_attached`, but `slate_ws` keeps the session as the attached consumer when its socket outlives the outage. A repeated `provider_attach` on that socket is treated as a repeat, so `consumer_changed(true)` is not called. The provider then stays `degraded`, and `slate_direct_dispatch` refuses every action with `ESP_ERR_INVALID_STATE` until that session closes and a new one attaches.
+- **Consumer during a station drop:** the session does not outlive the drop. ESP-IDF's default station handler runs `esp_netif_down()` on `WIFI_EVENT_STA_DISCONNECTED` (`wifi_default.c`), which sets the station's address to `0.0.0.0` whether it came from DHCP or is static, and lwIP aborts every TCP connection on the old address. `slate_ws` sees the socket fail, the teardown releases the attachment and calls `consumer_changed(false)`, and the client's next session attaches without `provider_busy`. On a panel this takes a few milliseconds after `network: down`, with `httpd_ws: … Failed to read header byte (socket FD invalid)` or `httpd_sock_err: error in recv : 113` (`ECONNABORTED`) in the log. The client is not told, because nothing can leave a station that is down; it finds out when it next sends, which is what `agent.py`'s control ping is for.
 
 ### Log (tag `direct`)
 
@@ -210,8 +210,8 @@ A healthy boot logs `I direct: provider ready: POST /api/v1/direct/state`.
   - `state_handler`, `read_body` and `parse_snapshot`;
   - the route's authentication with an External API key;
   - `provider_attach`, `provider_busy` and `scope_forbidden`;
-  - building and delivering the `action` frame, and routing `action_result`;
-  - the consumer-survives-a-station-drop case above.
+  - building and delivering the `action` frame, and routing `action_result`.
+- **Scenario:** `test_station_drop_releases_consumer_for_a_new_session` in `firmware/tests/esp32tl/test_provider_contract.py` drops the station with a consumer attached and checks that a new session attaches and `direct` reads `online`.
 
 
 ## See also

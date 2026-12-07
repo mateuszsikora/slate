@@ -58,9 +58,9 @@ The register model is deliberately small:
 | `test_connectivity.py` | Boot-log replay and three status frames; WS authentication and ping/pong; Wi-Fi outage/recovery |
 | `test_dashboard.py` | Panel initialization, publication, screenshot and missing-panel negative control |
 | `test_device_api.py` | HTTP authentication, validation, boot persistence and PIN lockout |
-| `test_integrations.py` | HA rejects credentials without persisting them |
-| `test_provider_contract.py` | Invalid snapshots preserve state; exclusive consumer, key scope/redaction and revocation |
-| `test_setup_ap.py` | Setup AP permits provisioning information but denies administrative status and sessions |
+| `test_integrations.py` | HA rejects credentials without persisting them; a stored connection is erased by `DELETE /ha`, which answers after the reload; a `DELETE /ha` behind a full configuration queue is refused with `ha_busy` and erases nothing |
+| `test_provider_contract.py` | Invalid snapshots preserve state; exclusive consumer, key scope/redaction and revocation; a station drop releases the consumer so a new session can attach |
+| `test_setup_ap.py` | Setup AP permits provisioning information but denies administrative status and sessions; the setup card follows each failed submission |
 
 The long-lived WebSocket, edit-expiry and screen-sleep cases require the [WebSocket task budget](../API.md#websocket-task-budget). They reproduced the stack overflow with the earlier smaller stack. The suite is local-only and measures scenarios, not source line or branch coverage. Successful HA subscription/event flows, other integration protocols, OTA rollback and physical resource margins are not covered.
 

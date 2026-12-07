@@ -81,13 +81,15 @@ Testing a URL and token can end with:
 Other messages on the card:
 
 - `Home Assistant settings could not be loaded.`, followed by a code in brackets, or `The panel did not answer.`: the editor could not read the current connection when the dialog opened.
-- `Home Assistant could not be disconnected.`, followed by a code in brackets: the panel did not complete the disconnect, for example `(ha_busy)`. Try again.
+- `Home Assistant could not be disconnected.`, followed by a code in brackets: the panel did not complete the disconnect. With `(ha_busy)`, two requests were already waiting (connection tests, or a disconnect sent from another editor window) and nothing was removed; try again. With `(store_failed)`, the panel removed only part of the connection: close and reopen Integrations. If the card still has a **Disconnect** button, the token is still stored and the panel still uses it; try again. If it has none, Home Assistant is disconnected. With `(reload_failed)`, the connection was removed but the panel keeps the previous Home Assistant session until it restarts. With any other code, such as `(out_of_memory)`, nothing was removed; try again.
+- `The panel did not confirm the disconnect. If it received it, it may still finish; close and reopen Integrations to check.`: no answer came, either at once (the panel could not be reached) or within 40 seconds. A disconnect sent while connection tests are running or waiting is done after them, so one the panel received can still complete after the editor stopped waiting.
 
 The status chip on the card shows the panel's view of the connection: `unconfigured`, `connecting`, `online`, `offline` or `error`.
 
 The picker can show:
 
-- `The Home Assistant catalog is unavailable (provider_unavailable).`: the panel is not connected to Home Assistant right now, or has never been. Connect it under **Integrations**, or wait for it to reconnect.
+- `Home Assistant is not configured on this panel yet. Open Integrations to connect it.`: no Home Assistant is connected. Connect it under **Integrations**.
+- `The Home Assistant catalog is unavailable (provider_unavailable).`: the panel has Home Assistant credentials but is not connected right now. Wait for it to reconnect, or check the status in **Integrations**.
 - `The Home Assistant catalog is unavailable (catalog_timeout).`: Home Assistant did not deliver the entity list within 30 seconds.
 - `The Home Assistant catalog is unavailable (catalog_busy).`: another editor window is loading the list from the same panel, or loaded it less than 30 seconds ago and has not collected it. Click **Retry** in a moment.
 - `The Home Assistant catalog is unavailable (<code>).` with another code, such as `ha_catalog_failed` or `ha_unavailable`: Home Assistant refused the request or the connection dropped while it was running.
