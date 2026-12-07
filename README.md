@@ -354,7 +354,8 @@ than an address:
 ```
 
 Lights answer toggle, on/off, brightness and color temperature; covers answer
-open, stop, close and position, and a toggle once their position has been read;
+open, stop, close and position, and a toggle when they take commands and their
+position has been read;
 temperature, humidity and power sensors are read-only. A temperature-and-humidity sensor is two resources, the bare device
 id and `<id>/humidity`. Devices in other categories do not appear in the
 picker at all.

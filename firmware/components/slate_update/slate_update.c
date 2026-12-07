@@ -1450,11 +1450,12 @@ esp_err_t slate_update_selftest(void)
               REFUSED_AS("manifest_invalid"),
           "a version longer than an image can carry is refused");
 
-    static const char MISSING_URL[] =
-        "{\"version\":\"1.2.0\",\"board\":\"" SLATE_API_MODEL_ID "\",\"sha256\":\"x\","
-        "\"min_schema\":1}";
+    /* Every other field valid, so the missing URL is the only reason. */
+    snprintf(manifest, sizeof(manifest),
+             "{\"version\":\"1.2.0\",\"board\":\"%s\",\"sha256\":\"%s\",\"min_schema\":1}",
+             SLATE_API_MODEL_ID, SHA);
     error = NULL;
-    CHECK(!parse_manifest(MISSING_URL, strlen(MISSING_URL), &parsed, &error) &&
+    CHECK(!parse_manifest(manifest, strlen(manifest), &parsed, &error) &&
               REFUSED_AS("manifest_invalid"),
           "a manifest without a field is refused");
     static const char PAGE[] = "<!doctype html><title>Not Found</title>";

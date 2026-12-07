@@ -57,7 +57,7 @@ What each kind of device becomes:
 
 - A plug that does not measure power, and any other kind of device, does not appear in the list.
 - Colour temperature is shown in kelvin on a 2700 to 6500 K scale, an approximation: Tuya does not say what a bulb's real range is.
-- The panel never sees a Tuya cover moving, so a tap on a 1×1 `cover` tile goes by the last position it read: a closed cover opens, and one that is open at all closes. A cover that does not report its position cannot be operated from a 1×1 tile; use 1×2 or 2×1, whose buttons do not need it.
+- The panel never sees a Tuya cover moving, so a tap on a 1×1 `cover` tile goes by the last position it read: a closed cover opens, and one that is open at all closes. A second tap while it travels does not stop it: a cover going down keeps going down, and one going up from closed turns around once the panel has read a position above 0. To stop a cover, use a 1×2 or 2×1 tile, which has a stop button. A cover that does not report its position cannot be operated from a 1×1 tile at all.
 - A tile without its own `label` shows the name the device had in the app when the panel first read it after starting. A rename in the app shows after the panel restarts.
 
 ## What you see
