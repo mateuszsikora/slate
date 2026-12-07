@@ -147,6 +147,10 @@ button.link {
                maxlength="32" hidden>
         <label for="password" id="passwordLabel">Password</label>
         <input id="password" name="password" type="password" autocomplete="off" maxlength="63">
+        <label class="check" for="noPassword" id="noPasswordLabel" hidden>
+          <input id="noPassword" type="checkbox">
+          <span>This network has no password</span>
+        </label>
 
         <details id="addr">
           <summary>Addressing</summary>
@@ -428,11 +432,21 @@ function choose(net, button) {
   el("chosen").querySelector("b").textContent = net.ssid;
 
   var open = net.auth === "open";
+  setNoPassword(false);
+  el("noPasswordLabel").hidden = true;
   el("password").hidden = open;
   el("passwordLabel").hidden = open;
   el("formError").hidden = true;
   chooseAddressingFor(net.ssid);
   if (!open) { el("password").focus(); }
+}
+
+/* Only a typed name can be an open network the scan did not show: a scanned
+   one already says whether it is open. */
+function setNoPassword(open) {
+  el("noPassword").checked = open;
+  el("password").disabled = open;
+  if (open) { el("password").value = ""; }
 }
 
 function manual() {
@@ -443,6 +457,7 @@ function manual() {
   el("ssidLabel").hidden = false;
   el("password").hidden = false;
   el("passwordLabel").hidden = false;
+  el("noPasswordLabel").hidden = false;
   el("formError").hidden = true;
   chooseAddressingFor(el("ssid").value.trim());
   el("ssid").focus();
@@ -469,7 +484,7 @@ function submit(event) {
   chooseAddressingFor(ssid);
 
   var body = {ssid: ssid, ipv4: addressing()};
-  if (el("password").hidden) {
+  if (el("password").hidden || el("noPassword").checked) {
     body.password = ""; /* explicit open network; do not preserve a stale key */
   } else if (el("password").value) {
     body.password = el("password").value;
@@ -525,6 +540,7 @@ el("manual").onclick = manual;
 el("rescan").onclick = rescan;
 el("form").onsubmit = submit;
 el("mode").onchange = function () { addressingTouched = true; modeChanged(); };
+el("noPassword").onchange = function () { setNoPassword(el("noPassword").checked); };
 el("openSetup").onchange = function () {
   el("setupPassword").disabled = el("openSetup").checked;
   if (el("openSetup").checked) { el("setupPassword").value = ""; }

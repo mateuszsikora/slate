@@ -29,7 +29,7 @@ The setup page is titled with the panel's name and shows three steps: `1 · Join
 
 1. Under **Networks**, wait for the list. It shows the 2.4 GHz networks the panel saw when the setup network opened, strongest first, each name once, with a signal-strength icon and its security (`open`, `wep`, `wpa`, `wpa2`, `wpa3`, `enterprise` or `unknown`). Under the list, `Seen just now.` or `Seen <n> min ago.` says how old the list is.
 2. Tap your network. For a network that is not `open`, type its password in **Password** (up to 63 characters). Networks that need a username (`enterprise`) cannot be joined; the page has no field for one.
-3. If your network is not listed, press **Scan again**. The button reads `Scanning, a few seconds…` and the page says `The panel may pause this page while its radio scans.` If the panel is busy trying a stored network at that moment, the list it returns is the earlier one. For a hidden network, press **Enter a name manually** and type it in **Network name** (up to 32 characters) along with its password; a network typed by name needs a password unless it is the network already stored.
+3. If your network is not listed, press **Scan again**. The button reads `Scanning, a few seconds…` and the page says `The panel may pause this page while its radio scans.` If the panel is busy trying a stored network at that moment, the list it returns is the earlier one. For a hidden network, press **Enter a name manually** and type it in **Network name** (up to 32 characters) along with its password, or tick **This network has no password** for an open one. A network typed by name needs one or the other unless it is the network already stored.
 4. Optionally open **Addressing**, **Web editor access** or **Recovery network security** (sections below).
 5. Press **Join network**. The button reads `Sending…`, and the page then says:
    - `Look at the panel.`
@@ -142,7 +142,7 @@ When **Join network** is refused, the reason appears above the button:
 | Message | Cause |
 |---|---|
 | `Enter a network name.` | No network was chosen or typed. |
-| `Enter the password for that network.` | A protected or typed network was chosen with an empty password, and it is not the network already stored. |
+| `Enter the password for that network.` | A protected network, or a typed one without **This network has no password** ticked, was chosen with an empty password, and it is not the network already stored. |
 | `That name is longer than a network name can be.` | More than 32 bytes. |
 | `That password is longer than WPA2 allows.` | More than 63 bytes. |
 | `A setup network password needs at least 8 characters.` | **New setup password** is 1–7 characters. |
