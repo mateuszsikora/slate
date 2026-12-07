@@ -771,10 +771,13 @@ From then on a tap arrives as an `action` frame and is answered with
 `action_result`. **Answering is not confirming.** `success: true` acknowledges
 delivery; what clears the tile's pending state is the next published snapshot
 showing the new value. A consumer that answers and never publishes leaves every
-tap reverting after three seconds. The exception is an action that changes
-nothing, because the resource already has the state it asks for (`stop` on a
-cover at rest, `set_power` to the current power, any `set_*` to the current
-value): `success: true` confirms it, since no new value will follow.
+tap reverting after three seconds. The exception is an action whose requested
+state the panel already holds as published when `success: true` arrives:
+`stop` on a cover published `idle`, `open` on one published `opening` or idle
+at 100, `close` on one published `closing` or idle at 0, `set_position` on one
+idle at that position, and `set_power` or a `set_*` at the published value.
+`success: true` confirms it, since no new value will follow. A cover published
+at 100 while `closing` is not one: an `open` sent to it waits for a snapshot.
 `success: false` reverts immediately, which is the better failure — a detached
 consumer fails actions at once rather than making the panel wait out the
 timeout.
@@ -950,7 +953,9 @@ which another controller may have changed since: it closes a cover above 0
 and opens one at 0. Sensors
 are read-only. A command is acknowledged by delivery, and the panel re-reads
 that device at once, so a tap's pending state clears on the next snapshot
-rather than at the next sweep.
+rather than at the next sweep. `stop` is the exception: a Tuya cover always
+reads `idle`, so its stop is confirmed by the delivery itself, before that
+snapshot, whether or not the cover was moving.
 
 The picker catalog is `GET /resources?provider=tuya`:
 

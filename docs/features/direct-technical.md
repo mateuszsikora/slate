@@ -75,7 +75,7 @@ The status changes in two places:
 `slate_ws` accepts `action_result` only from the client that holds the attachment, and only with a numeric `id` from 0 to `UINT32_MAX` and a boolean `success`. A result from any other client, or a malformed one, is dropped without an answer. It then calls `action_result(ctx, id, success, error)`, which logs and forwards to `slate_action_result("direct", id, success, error)`:
 
 - `success: false` moves the pending action to its error phase.
-- `success: true` changes nothing for `light` and `cover`, because only a published snapshot confirms. A `scene`'s `activate` is the exception: the result itself completes it.
+- `success: true` changes nothing for `light` and `cover`, because only a published snapshot confirms, unless the last published state already holds what the action asks for (`stop` on an `idle` cover, `set_power` to the published power); then the result confirms it ([providers-technical.md](providers-technical.md)). A `scene`'s `activate` is the other exception: the result itself completes it.
 - A late or duplicate result is ignored by the bus.
 
 ## Interfaces

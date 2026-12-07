@@ -380,8 +380,8 @@ void slate_cover_update(slate_cover_view_t *view, const slate_resource_t *resour
                                                        SLATE_ACTION_OPEN);
     /* Not only while the cover is seen moving: a provider that cannot report
      * motion (Tuya, an assumed-state Home Assistant cover) would otherwise
-     * offer a stop that can never be pressed. Stopping a cover at rest does
-     * nothing. */
+     * offer a stop that can never be pressed. A stop sent to a cover reported
+     * at rest is confirmed by its delivery (slate_action_result()). */
     bool can_stop = present && slate_capabilities_have(&resource->capabilities,
                                                        SLATE_ACTION_STOP);
     bool can_close = present && slate_capabilities_have(&resource->capabilities,
