@@ -5,6 +5,7 @@ import json
 import logging
 import re
 import struct
+from collections import Counter
 
 from esp32tl.units import ms, seconds
 
@@ -168,9 +169,22 @@ def setup_lamp(board, *, screen_off_after=0):
     return network, headers, ws, outputs, touch
 
 
+# slate_ui.c: a 56-row bar, then a 14-pixel margin before the 124-row grid
+# cell, so the tile at (0, 0) spans rows 70-193 and only background lies in
+# rows 56-69 and 194-205.
+TILE_BAND_ROWS = range(60, 200)
+
+
 def tile_pixels(board):
+    """The light tile's state as the byte counts of the full rows around it.
+
+    esp32sim can hand over every frame after an RGB DMA restart rotated along
+    its byte stream, by an amount that need not be a whole pixel (#215).
+    Background lies four rows deep on both sides of this band, so a rotation
+    of up to 6400 bytes trades background bytes for the same background bytes
+    and leaves the counts as they were; the bar and its clock stay outside.
+    """
     image = board.display.image()
     assert (image.width, image.height) == (800, 480)
-    # Exclude the clock/system bar; compare only the compact light tile.
-    return b"".join(image.rgb565[(y * 800 + 16) * 2:(y * 800 + 190) * 2]
-                    for y in range(72, 180))
+    row = image.width * 2
+    return Counter(image.rgb565[TILE_BAND_ROWS.start * row:TILE_BAND_ROWS.stop * row])
