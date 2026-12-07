@@ -4418,24 +4418,35 @@ static esp_err_t selftest_on_task(void)
              "confirmed brightness clears pending presentation");
 
     calls_before = s_fixture.action_calls;
-    bool dimmer_icon_clickable =
-        action_dimmer != NULL &&
-        lv_obj_has_flag(action_dimmer->light.icon, LV_OBJ_FLAG_CLICKABLE);
-    lv_result_t icon_result = action_dimmer != NULL
-                                  ? lv_obj_send_event(action_dimmer->light.icon,
-                                                      LV_EVENT_CLICKED, NULL)
-                                  : LV_RESULT_INVALID;
-    UI_CHECK(dimmer_icon_clickable && icon_result == LV_RESULT_OK &&
-                 s_fixture.action_calls == calls_before + 1 &&
+    bool dimmer_power_clickable =
+        action_dimmer != NULL && action_dimmer->light.power != NULL &&
+        lv_obj_has_flag(action_dimmer->light.power, LV_OBJ_FLAG_CLICKABLE);
+    lv_result_t power_result = dimmer_power_clickable
+                                   ? lv_obj_send_event(action_dimmer->light.power,
+                                                       LV_EVENT_CLICKED, NULL)
+                                   : LV_RESULT_INVALID;
+    UI_CHECK(power_result == LV_RESULT_OK && s_fixture.action_calls == calls_before + 1 &&
                  strcmp(s_fixture.action_resource, "action-dimmer") == 0 &&
                  s_fixture.action == SLATE_ACTION_TOGGLE &&
                  s_fixture.value_type == SLATE_ACTION_VALUE_NONE,
-             "a 2x1 light toggles from its icon");
+             "a 2x1 light toggles from the area around its icon");
+    update_all();
+    UI_CHECK(action_dimmer != NULL && action_dimmer->light.power != NULL &&
+                 !lv_obj_has_flag(action_dimmer->light.power, LV_OBJ_FLAG_CLICKABLE),
+             "a pending toggle leaves the power area inert");
     slate_action_result("ui-fixture", s_fixture.action_id, false, "fixture_failure");
     update_all();
-    UI_CHECK(action_temperature != NULL &&
-                 !lv_obj_has_flag(action_temperature->light.icon, LV_OBJ_FLAG_CLICKABLE),
-             "a light that cannot toggle leaves its icon inert");
+    lv_obj_update_layout(s_tree->screen);
+    UI_CHECK(action_temperature != NULL && action_temperature->light.power != NULL &&
+                 !lv_obj_has_flag(action_temperature->light.power, LV_OBJ_FLAG_CLICKABLE),
+             "a light that cannot toggle leaves its power area inert");
+    UI_CHECK(action_dimmer != NULL && action_dimmer->light.power != NULL &&
+                 lv_obj_get_x(action_dimmer->light.power) +
+                         lv_obj_get_width(action_dimmer->light.power) <=
+                     lv_obj_get_x(action_dimmer->light.brightness_slider) &&
+                 lv_obj_get_index(action_dimmer->light.power) >
+                     lv_obj_get_index(action_dimmer->light.brightness_slider),
+             "the power area ends before the slider and is searched before it");
 
     int32_t temperature_min = action_temperature != NULL
                                   ? lv_slider_get_min_value(

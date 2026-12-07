@@ -53,7 +53,7 @@ The register model is deliberately small:
 
 | File under `firmware/tests/esp32tl/` | Coverage |
 |---|---|
-| `test_actions.py` | Touch → action → confirmation; refusal, absent reply, ACK without state, repeated pending taps, consumer disconnect, first-touch wake, and a 2×1 light that toggles from its icon but not from a tap on its slider's track |
+| `test_actions.py` | Touch → action → confirmation; refusal, absent reply, ACK without state, repeated pending taps, consumer disconnect, first-touch wake, and a 2×1 light that toggles from its icon with the brightness unknown, at 0 or at 80, but not from a tap on its slider's track away from the knob |
 | `test_configuration.py` | Refused schema/overlap/duplicate IDs preserve configuration across reset; edit preview, explicit exit, expiry and persistence across power cycle |
 | `test_connectivity.py` | Boot-log replay and three status frames; WS authentication and ping/pong; Wi-Fi outage/recovery |
 | `test_dashboard.py` | Panel initialization, publication, screenshot and missing-panel negative control |

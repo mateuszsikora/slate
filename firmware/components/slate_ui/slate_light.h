@@ -27,6 +27,7 @@ typedef struct {
     const lv_font_t *icon_font;
     lv_obj_t *tile;
     lv_obj_t *icon;
+    lv_obj_t *power; /**< the toggle target on a tile with sliders; NULL when compact */
     lv_obj_t *name;
     lv_obj_t *state_dot;
     lv_obj_t *identity;

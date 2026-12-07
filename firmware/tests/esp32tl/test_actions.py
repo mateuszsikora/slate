@@ -62,17 +62,32 @@ def test_consumer_disconnect_reverts_pending_action(board):
     assert resources(board, network, headers)[0]["state"]["power"] == "off"
 
 
-def test_wide_light_toggles_from_its_icon_not_from_its_track(board):
-    dimmable = {"resource": "lamp", "kind": "light", "available": True,
-                "state": {"power": "off", "brightness": 80},
-                "capabilities": {"toggle": True, "set_brightness": {"min": 0, "max": 100}}}
-    _, _, ws, _, touch = setup_lamp(board, size=(2, 1), state=dimmable)
-    # The 2x1 tile at (0, 0): its icon is centred near (46, 130); the slider
-    # runs from x 80 to 368 at y 144 and its knob sits near x 310 at 80%.
-    tap(board, touch, x=100, y=144)
-    board.wait(seconds(1))
-    assert messages_of_type(ws, "action") == [], "a tap on the track away from the knob acted"
+def dimmable_lamp(brightness):
+    state = {"power": "off"}
+    if brightness is not None:
+        state["brightness"] = brightness
+    return {"resource": "lamp", "kind": "light", "available": True, "state": state,
+            "capabilities": {"toggle": True, "set_brightness": {"min": 0, "max": 100}}}
+
+
+# The 2x1 tile at (0, 0): its content starts at x 28, y 84. The power area is
+# x 28-77 over the whole content height, with the icon centred near (46, 130);
+# the slider runs from x 80 to 368 at y 138-150.
+@pytest.mark.parametrize("brightness", [None, 0, 80])
+@pytest.mark.parametrize("x", [46, 74])
+def test_wide_light_toggles_from_its_icon(board, brightness, x):
+    # Brightness unknown or 0 puts the knob at the start of the track, where
+    # its touch area reaches across the icon: the icon must still win.
+    _, _, ws, _, touch = setup_lamp(board, size=(2, 1), state=dimmable_lamp(brightness))
     action = next_type(ws, "action")
-    tap(board, touch, x=46, y=130)
+    tap(board, touch, x=x, y=130)
     command = json.loads(board.wait_until(action, within=seconds(2)).text)
     assert (command["resource"], command["action"]) == ("lamp", "toggle")
+
+
+@pytest.mark.parametrize("x", [84, 100])
+def test_wide_light_track_away_from_its_knob_does_nothing(board, x):
+    _, _, ws, _, touch = setup_lamp(board, size=(2, 1), state=dimmable_lamp(80))
+    tap(board, touch, x=x, y=144)
+    board.wait(seconds(1))
+    assert messages_of_type(ws, "action") == [], "a tap on the track away from the knob acted"
