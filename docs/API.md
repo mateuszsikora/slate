@@ -775,9 +775,10 @@ tap reverting after three seconds. `success: false` reverts immediately, which
 is the better failure — a detached consumer fails actions at once rather than
 making the panel wait out the timeout.
 
-When the panel loses Wi-Fi, every TCP connection to it ends, the attached
-client's WebSocket included: ESP-IDF takes the station's address away on the
-disconnect, and lwIP aborts the connections that used it. Actions fail until a
+When the panel loses its Wi-Fi network, every TCP connection to its station
+address ends, the attached client's WebSocket included: ESP-IDF takes that
+address away on the disconnect, and lwIP aborts the connections that used it.
+A connection to the setup access point's own address is not one of them. Actions fail until a
 client connects and attaches again, so a consumer that should outlast an outage
 reconnects. Nothing reaches the client to say so, because the panel is off the
 network when it drops the connection, and the panel sends an External API
