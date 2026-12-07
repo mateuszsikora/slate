@@ -58,7 +58,7 @@ Nothing expires. The handler stamps no deadline, and `slate_direct` runs no time
 The status changes in two places:
 
 - **`consumer_changed(ctx, attached)`**, called by `slate_ws`. It runs with `true` when a client's `provider_attach` succeeds, and with `false` when the attached client's session is released. On release it also calls `slate_action_provider_unavailable("direct", "consumer_disconnected")`.
-- **`network_changed(connected)`**, called from `wifi_event` on `SLATE_WIFI_EVENT_CONNECTED` and `SLATE_WIFI_EVENT_DISCONNECTED`. On a disconnect it clears `s_consumer_attached`, calls `slate_action_provider_unavailable("direct", "network_offline")` and, after releasing the lock, `slate_ws_provider_close_consumer("direct")`, which closes the attached session even when the outage left its socket alive; the teardown then releases the attachment in `slate_ws` and calls `consumer_changed(false)`. If `httpd_sess_trigger_close()` cannot queue the close, `slate_ws` logs `W ws: provider direct: its consumer's session could not be closed` and leaves the session marked closing; the next client's `provider_attach` takes the attachment over from a closing consumer on the httpd task, calling `consumer_changed(false)` and then `consumer_changed(true)`, so the two notices cannot arrive out of order. It does not wait for the WebSocket close, so pending actions revert at the first sign of the loss. On a reconnect the status becomes `degraded`, not `online`: an attachment counts only once a new session's `provider_attach` reaches `consumer_changed(true)`.
+- **`network_changed(connected)`**, called from `wifi_event` on `SLATE_WIFI_EVENT_CONNECTED` and `SLATE_WIFI_EVENT_DISCONNECTED`. On a disconnect it clears `s_consumer_attached` and calls `slate_action_provider_unavailable("direct", "network_offline")`. It does not wait for the WebSocket close, so pending actions revert at the first sign of the loss. On a reconnect the status becomes `degraded`, not `online`: an attachment counts only once a new `provider_attach` reaches `consumer_changed(true)`.
 
 ### Actions
 
@@ -160,7 +160,7 @@ A tile fed by `direct` presents according to `slate_state`'s presentation rules 
 - **Feeder stopped, still on the network:** values stay `SLATE_PRESENT_OK` with no limit, because nothing expires them. A feeder that wants a tile to look stale has to publish `available: false`.
 - **No consumer:** `degraded`. The status bar's provider summary reads `DIRECT DEGRADED` when no bound provider is in a worse state, and every tap fails synchronously.
 - **Station down:** `offline`. The summary reads `DIRECT OFFLINE`, `direct` resources are `SLATE_PRESENT_STALE`, and pending actions fail.
-- **Consumer's socket survives a station drop:** `network_changed(false)` closes that session with `slate_ws_provider_close_consumer()`, so `slate_ws` and `slate_direct` agree that nothing is attached, and the client's next session can attach without `provider_busy`.
+- **Consumer during a station drop:** the session does not outlive the drop. ESP-IDF's default station handler runs `esp_netif_down()` on `WIFI_EVENT_STA_DISCONNECTED` (`wifi_default.c`), which sets the station's address to `0.0.0.0` whether it came from DHCP or is static, and lwIP aborts every TCP connection on the old address. `slate_ws` sees the socket fail, the teardown releases the attachment and calls `consumer_changed(false)`, and the client's next session attaches without `provider_busy`. On a panel this takes a few milliseconds after `network: down`, with `httpd_ws: … Failed to read header byte (socket FD invalid)` or `httpd_sock_err: error in recv : 113` (`ECONNABORTED`) in the log. The client is not told, because nothing can leave a station that is down; it finds out when it next sends, which is what `agent.py`'s control ping is for.
 
 ### Log (tag `direct`)
 
@@ -210,8 +210,8 @@ A healthy boot logs `I direct: provider ready: POST /api/v1/direct/state`.
   - `state_handler`, `read_body` and `parse_snapshot`;
   - the route's authentication with an External API key;
   - `provider_attach`, `provider_busy` and `scope_forbidden`;
-  - building and delivering the `action` frame, and routing `action_result`;
-  - closing a consumer whose socket survived a station drop.
+  - building and delivering the `action` frame, and routing `action_result`.
+- **Scenario:** `test_station_drop_releases_consumer_for_a_new_session` in `firmware/tests/esp32tl/test_provider_contract.py` drops the station with a consumer attached and checks that a new session attaches and `direct` reads `online`.
 
 
 ## See also

@@ -447,10 +447,7 @@ static void network_changed(bool connected)
     if (!connected) {
         /* A consumer belongs to the station connection that carried its
          * WebSocket. Do not let that stale attachment make a fast reconnect
-         * look online before the replacement session attaches. The session is
-         * closed below as well: a short outage can leave its socket alive, and
-         * one still attached in slate_ws but no longer counted here would turn
-         * away every tap and the client's own re-attach until it closed. */
+         * look online before the replacement session attaches. */
         s_consumer_attached = false;
     }
     update_provider_status_locked();
@@ -461,9 +458,6 @@ static void network_changed(bool connected)
         slate_action_provider_unavailable(SLATE_DIRECT_PROVIDER_ID, "network_offline");
     }
     xSemaphoreGive(s_status_lock);
-    if (!connected) {
-        slate_ws_provider_close_consumer(SLATE_DIRECT_PROVIDER_ID);
-    }
 }
 
 static void wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)

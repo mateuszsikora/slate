@@ -95,7 +95,7 @@ To write your own client, follow [the WebSocket section](../API.md#websocket) an
 | A client is attached | The provider is `online`. A tap shows the new value immediately, with a pulse, until your program publishes. |
 | The client answers but publishes nothing within 3 seconds | The tile returns to its last published value and shows a brief warning outline. |
 | The client refuses the action | The tile returns to its last published value immediately, with a brief warning outline. |
-| The panel loses Wi-Fi | The provider is `offline`, the status bar reads `DIRECT OFFLINE`, every `direct` tile is dimmed, sensors show `-` in place of their values, and pending taps fail at once. The panel closes the attached client's connection. When Wi-Fi returns, the tiles are current again and the provider is `degraded` until a client reconnects and attaches; `agent.py` does that by itself. |
+| The panel loses Wi-Fi | The provider is `offline`, the status bar reads `DIRECT OFFLINE`, every `direct` tile is dimmed, sensors show `-` in place of their values, and pending taps fail at once. The attached client's connection ends with the outage. When Wi-Fi returns, the tiles are current again and the provider is `degraded` until a client reconnects and attaches; `agent.py` does that by itself. |
 | The panel restarts | It holds no `direct` state after a restart. Every `direct` tile shows its placeholder until your program publishes again, and any attached client has to reconnect. |
 | You publish a new dashboard that keeps a binding | That tile keeps the value it had. |
 

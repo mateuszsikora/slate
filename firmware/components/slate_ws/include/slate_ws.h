@@ -133,20 +133,6 @@ bool slate_ws_provider_is_attached(const char *id);
 esp_err_t slate_ws_provider_send(const char *id, const char *text, size_t len);
 
 /**
- * @brief Close the session holding a provider's attachment, if one does.
- *
- * For a provider whose consumer belongs to the station connection that carried
- * it: when the station drops, a session the outage did not kill would otherwise
- * stay attached here while the provider has stopped counting it. Closing it
- * makes the client reconnect and attach again, which is the one way both sides
- * agree. The release and the provider's detach callback follow from the session
- * teardown, asynchronously. If the close cannot be queued, the session stays
- * marked closing, and the next client's `provider_attach` takes the attachment
- * over from it. Nothing happens when nothing is attached.
- */
-void slate_ws_provider_close_consumer(const char *id);
-
-/**
  * @brief Close External API sessions after the key set changes.
  *
  * Revocation must take effect for an already-attached action consumer, not

@@ -756,9 +756,7 @@ list.
 
 A second attachment gets `{"type":"error","error":"provider_busy"}`, because two
 processes must not both operate the same light; re-attaching from the client
-that already holds it is not a second process and is not an error. An attach
-while the holder's session is already being closed by the panel (after a Wi-Fi
-loss, a failed send or a revoked key) takes the attachment over instead. A frame
+that already holds it is not a second process and is not an error. A frame
 without a string `provider` gets `{"type":"error","error":"provider_required"}`,
 and one naming a provider that takes no action consumer gets
 `{"type":"error","error":"provider_not_found"}`. A client
@@ -777,14 +775,16 @@ tap reverting after three seconds. `success: false` reverts immediately, which
 is the better failure — a detached consumer fails actions at once rather than
 making the panel wait out the timeout.
 
-The attachment belongs to the panel's Wi-Fi connection. When the panel loses
-Wi-Fi it closes the attached client's WebSocket, even if a short outage left
-the socket itself alive, and actions fail until a client connects and attaches
-again. A consumer that should outlast an outage reconnects. The panel sends an
-External API session nothing between actions, so a consumer that wants to notice
-a connection that died quietly sends a WebSocket control ping now and then and
-treats a missing pong as a dead connection. The panel's HTTP server answers a
-control ping with a pong; it does not answer the JSON `ping` above.
+When the panel loses Wi-Fi, every TCP connection to it ends, the attached
+client's WebSocket included: ESP-IDF takes the station's address away on the
+disconnect, and lwIP aborts the connections that used it. Actions fail until a
+client connects and attaches again, so a consumer that should outlast an outage
+reconnects. Nothing reaches the client to say so, because the panel is off the
+network when it drops the connection, and the panel sends an External API
+session nothing between actions. A consumer that wants to notice a dead
+connection sends a WebSocket control ping now and then and treats a missing
+pong as a dead connection. The panel's HTTP server answers a control ping with a
+pong; it does not answer the JSON `ping` above.
 
 `tools/direct/agent.py` is a complete consumer in the standard library alone:
 connect, attach, publish, receive, apply, answer, publish, and reconnect. Run it
