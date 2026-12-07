@@ -771,7 +771,10 @@ From then on a tap arrives as an `action` frame and is answered with
 `action_result`. **Answering is not confirming.** `success: true` acknowledges
 delivery; what clears the tile's pending state is the next published snapshot
 showing the new value. A consumer that answers and never publishes leaves every
-tap reverting after three seconds. `success: false` reverts immediately, which
+tap reverting after three seconds. The exception is an action that changes
+nothing, because the resource already has the state it asks for (`stop` on a
+cover at rest, `set_power` to the current power, any `set_*` to the current
+value): `success: true` confirms it, since no new value will follow. `success: false` reverts immediately, which
 is the better failure — a detached consumer fails actions at once rather than
 making the panel wait out the timeout.
 

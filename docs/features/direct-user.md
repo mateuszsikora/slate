@@ -81,7 +81,7 @@ While it runs, the agent prints:
 
 The agent exits with 0 when you press Ctrl-C. When nothing has arrived for 20 seconds it sends the panel a WebSocket ping, which the panel answers. No answer within 10 seconds ends the connection with `connection lost: the panel did not answer a ping within 10 s`, so a panel that left the network without closing the connection is noticed within half a minute and the agent reconnects. Problems (`publish refused`, `publish failed`, `panel refused`, `connection lost`, `cannot reach`) go to standard error, everything else to standard output. If you started it with `SLATE_TOKEN`, it also prints the panel's `status:` heartbeats and its log lines.
 
-To write your own client, follow [the WebSocket section](../API.md#websocket) and step 3 of [the direct provider](../API.md#the-direct-provider). Answering an action only acknowledges it: the tap is confirmed when your program publishes the resource's new state.
+To write your own client, follow [the WebSocket section](../API.md#websocket) and step 3 of [the direct provider](../API.md#the-direct-provider). Answering an action only acknowledges it: the tap is confirmed when your program publishes the resource's new state. An action that asks for the state the resource already has, such as stopping a cover that is not moving, is confirmed by the answer alone.
 
 ## What the panel shows
 

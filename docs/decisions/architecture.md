@@ -68,6 +68,14 @@ Consequence: no asset versioning, cache invalidation or flash management. New ic
 
 **Rejected:** fetching icons and fonts over HTTP, because it brings asset versioning, cache invalidation and flash management. It is postponed rather than ruled out: see [the asset manager](#icons-and-fonts-stay-built-in-until-the-set-stops-sufficing).
 
+## Delivery confirms an action that changes nothing
+
+Status: decided (#216)
+
+A cover's stop button is enabled whenever the cover advertises `stop`, because Tuya never reports motion and an assumed-state Home Assistant cover does not either, so a stop gated on motion could never be pressed on them. Stopping a cover at rest then has to end quietly. The action bus confirms a stateful action only by a snapshot (§5.3), and Home Assistant sends no event for `stop_cover` on a cover that is not moving, so the tile would pulse for 3 s and then show a failure. When the expected state already matches the confirmed state at dispatch, a successful result now confirms the action, because no snapshot will follow. Every other stateful action still waits for one.
+
+**Rejected:** a capability saying whether a provider reports motion, so that stop could stay disabled at rest where motion is known, because it would add a field to §5.2's normalized capabilities to switch one button off, and an assumed-state cover would still need the always-enabled stop. **Rejected:** creating no pending state for such an action, because the tap would then show nothing until the provider answers, and a refusal could not revert anything. **Rejected:** keeping stop disabled while the cover is at rest, because that is what left Tuya covers with a stop that can never be tapped (#208).
+
 ## Components are added one at a time, as real dashboards demand them
 
 Status: postponed (#42)
