@@ -774,9 +774,10 @@ showing the new value. A consumer that answers and never publishes leaves every
 tap reverting after three seconds. The exception is an action that changes
 nothing, because the resource already has the state it asks for (`stop` on a
 cover at rest, `set_power` to the current power, any `set_*` to the current
-value): `success: true` confirms it, since no new value will follow. `success: false` reverts immediately, which
-is the better failure — a detached consumer fails actions at once rather than
-making the panel wait out the timeout.
+value): `success: true` confirms it, since no new value will follow.
+`success: false` reverts immediately, which is the better failure — a detached
+consumer fails actions at once rather than making the panel wait out the
+timeout.
 
 When the panel loses its Wi-Fi network, every TCP connection to its station
 address ends, the attached client's WebSocket included: ESP-IDF takes that
