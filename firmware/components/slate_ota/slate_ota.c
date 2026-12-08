@@ -29,6 +29,7 @@
 #include "lwip/sockets.h"
 
 #include "slate_api.h"
+#include "slate_display.h"
 
 static const char *TAG = "ota";
 
@@ -515,7 +516,7 @@ const esp_app_desc_t *slate_ota_image_prefix(const void *prefix, size_t len)
     return description;
 }
 
-static esp_err_t upload_handler(httpd_req_t *req)
+static esp_err_t receive_image(httpd_req_t *req)
 {
     const esp_partition_t *target = esp_ota_get_next_update_partition(NULL);
     if (target == NULL) {
@@ -675,6 +676,19 @@ static esp_err_t upload_handler(httpd_req_t *req)
      */
     ESP_LOGI(TAG, "%s written, booting it in %d ms", target->label, REBOOT_DELAY_MS);
     reboot_after_response();
+    return sent;
+}
+
+/*
+ * Wrapped rather than bracketed inside, so that no early return can leave the
+ * renderer at the idle priority (#195, slate_display.h). The image prefix and
+ * the refusals before the erase fall inside the bracket too, and are short.
+ */
+static esp_err_t upload_handler(httpd_req_t *req)
+{
+    slate_display_flash_write_begin();
+    esp_err_t sent = receive_image(req);
+    slate_display_flash_write_end();
     return sent;
 }
 

@@ -34,13 +34,13 @@ The editor's sidebar has a **Firmware updates** section. It appears once the edi
 4. Confirm. The headline becomes `Downloading and verifying… 42%` with a progress bar, then `Installed. The panel is restarting into the new firmware.` About three seconds later the panel restarts. The section reads the progress every 1.5 seconds only after its once-a-minute refresh has seen the download running, so the bar can sit at 0% for up to a minute first; a download that ends within that minute can restart the panel before the section ever shows `Installed.`
 5. When the panel answers again (the section refreshes once a minute), the headline names the new version as the current release.
 
-While a check, a download or a restart is under way, the buttons and the checkbox are disabled.
+While a check, a download or a restart is under way, the buttons and the checkbox are disabled. During the download, saving or previewing a dashboard from the editor waits until the panel has redrawn it, which can take much longer than usual. Leave dashboard changes until the panel has restarted.
 
 The panel offers a release only if it is for this board, works with this panel's dashboard format, is served over HTTPS, and is newer than what is running. A panel running a development build is offered every release.
 
 What is kept: the dashboard, administrator security settings, External API keys, Home Assistant and other provider credentials, and WiFi settings. They live outside the firmware and no update touches them.
 
-What the panel itself shows: nothing about updates. Its screen keeps showing the dashboard during the download and then restarts. If the panel's screen reads `FIRMWARE UPDATE REQUIRED`, its stored dashboard is newer than its firmware; install the newest release as above (see [dashboard-user.md](dashboard-user.md)).
+What the panel itself shows: nothing about updates. Its screen keeps showing the dashboard during the download and then restarts. While the download is written to flash, the screen and touch respond slowly: a change can take a few seconds to appear. If the panel's screen reads `FIRMWARE UPDATE REQUIRED`, its stored dashboard is newer than its firmware; install the newest release as above (see [dashboard-user.md](dashboard-user.md)).
 
 ## Turn the daily check on or off
 
@@ -78,7 +78,7 @@ accepted into ota_1: 1.0.0-4-g0a1b2c3 — waiting for the reboot
 panel is running 1.0.0-4-g0a1b2c3
 ```
 
-It exits 0 on success, 1 on any failure below, and 2 with a usage text when given no host or too many arguments. While the image arrives the rest of the panel's API does not answer, so the editor may briefly show the panel as unreachable.
+It exits 0 on success, 1 on any failure below, and 2 with a usage text when given no host or too many arguments. While the image arrives the rest of the panel's API does not answer, so the editor may briefly show the panel as unreachable, and the panel's screen and touch respond slowly.
 
 | Message | Meaning |
 |---|---|

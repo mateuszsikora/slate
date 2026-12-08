@@ -49,6 +49,19 @@ static const char *TAG = "slate_touch";
  */
 #define SLATE_TOUCH_READ_PERIOD_MS 10
 
+/*
+ * The longest gap between two samples that still counts as one hold. The hold
+ * observer erases the panel without asking, and between two samples a lifted
+ * finger is invisible: separate taps that each land on a sample read as one
+ * press for as long as the time between them. Samples normally come every
+ * 10 ms, later by one frame's drawing or one queued job (a full redraw measured
+ * 44 ms on average and 101 ms at most, #195). While an application image is
+ * written, one pass of the LVGL task took 1.3–4.8 s, so three taps could add up
+ * to the ten-second hold. A longer gap than this starts the hold again; the
+ * press itself goes on.
+ */
+#define SLATE_TOUCH_HOLD_MAX_GAP_US (1000LL * 1000)
+
 /* Keep the measured bus speed from #7, now expressed per device. Unlike the
  * legacy panel IO, the v2 path also honours the finite transfer timeout. */
 #define SLATE_TOUCH_I2C_HZ         400000
@@ -72,6 +85,8 @@ static uint16_t s_last_x;
 static uint16_t s_last_y;
 static uint32_t s_press_samples;
 static int64_t s_press_started_us;
+static int64_t s_hold_started_us;
+static int64_t s_last_sample_us;
 static bool s_hold_fired;
 static uint32_t s_faults;
 static int64_t s_fault_logged_at_us;
@@ -303,12 +318,22 @@ static void indev_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
         s_press_consumed = s_block_until_lift || observe_press();
         s_block_until_lift = s_press_consumed;
         s_press_started_us = esp_timer_get_time();
+        s_hold_started_us = s_press_started_us;
+        s_last_sample_us = s_press_started_us;
         s_press_samples = 0;
         s_hold_fired = false;
     }
     s_press_samples++;
 
-    observe_hold(esp_timer_get_time() - s_press_started_us);
+    const int64_t now = esp_timer_get_time();
+    if (now - s_last_sample_us > SLATE_TOUCH_HOLD_MAX_GAP_US) {
+        ESP_LOGI(TAG, "no sample for %lld ms; the hold starts again",
+                 (long long) ((now - s_last_sample_us) / 1000));
+        s_hold_started_us = now;
+    }
+    s_last_sample_us = now;
+
+    observe_hold(now - s_hold_started_us);
 
     data->point.x = x;
     data->point.y = y;

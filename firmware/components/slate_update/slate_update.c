@@ -30,6 +30,7 @@
 
 #include "slate_api.h"
 #include "slate_config.h"
+#include "slate_display.h"
 #include "slate_ota.h"
 #include "slate_store.h"
 #include "slate_wifi.h"
@@ -974,7 +975,12 @@ static void update_task(void *arg)
         xTaskNotifyWait(0, UINT32_MAX, &jobs, wait);
 
         if (jobs & JOB_INSTALL) {
-            if (install()) {
+            /* The download and the flash write interleave, so the whole install
+             * is one write as far as the renderer is concerned (#195). */
+            slate_display_flash_write_begin();
+            bool refresh = install();
+            slate_display_flash_write_end();
+            if (refresh) {
                 /* Refresh the offer now rather than at the scheduled time, and
                  * by the route a person would use rather than by moving the due
                  * date: what asked for this check is the install somebody just

@@ -6,7 +6,7 @@ How firmware reaches a panel and how a bad image is taken back. Four paths share
 
 ### Development OTA
 
-`slate_ota_init()` registers `POST /api/v1/ota/upload` with `SLATE_API_AUTH_DEVICE_TOKEN`; `app_main` (`firmware/main/main.c`) calls it after `slate_api_init()`. `upload_handler()` runs on the HTTP server's only task and holds it for the whole upload, so no other route answers meanwhile.
+`slate_ota_init()` registers `POST /api/v1/ota/upload` with `SLATE_API_AUTH_DEVICE_TOKEN`; `app_main` (`firmware/main/main.c`) calls it after `slate_api_init()`. `upload_handler()` runs on the HTTP server's only task and holds it for the whole upload, so no other route answers meanwhile. It calls `receive_image()`, which does the steps below, between `slate_display_flash_write_begin()` and `slate_display_flash_write_end()`. For the whole upload the LVGL task runs at the idle priority, so the idle task on core 1 keeps running while flash is written ([panel-technical.md](panel-technical.md#while-an-application-image-is-written)).
 
 1. `esp_ota_get_next_update_partition()` picks the inactive slot; none is `no_ota_partition`.
 2. `req->content_len` is the image size. Zero (also what a chunked body arrives as) is `empty_body`; larger than the slot is `too_large`.
@@ -57,7 +57,7 @@ A successful check sets `offered` to the result, records `checked_us` and clears
 
 `install_handler()` checks the optional body `{"version": …}`, then `no_channel`, then refuses `409 busy` (state not `idle`, which includes `installed`), `409 no_update` (nothing offered) and `409 version_mismatch` (the named version is not the offer). `start_job()` sets the state before answering `202 {}`, so the next `GET /update` already shows the job. `check_handler()` refuses any body with `unexpected_body`, then goes through the same `start_job()`.
 
-`install()` on the worker:
+`install()` on the worker, which calls it between `slate_display_flash_write_begin()` and `slate_display_flash_write_end()`, as the upload does:
 
 1. Takes the offer, sets `downloading`, picks the inactive slot (`no_ota_partition`), allocates a `CHUNK_BYTES` buffer and an HTTP client (`out_of_memory`).
 2. `open_with_redirects()` on the offer's `url`, with 404/410 meaning `release_gone`. A missing or non-positive `Content-Length` is `download_failed`; one larger than the slot is `too_large`. `total` is published for progress.

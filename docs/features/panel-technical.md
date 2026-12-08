@@ -47,6 +47,22 @@ If either step fails, `display_resources_deinit()` releases everything in revers
 
 The task loop, every pass: `lv_timer_handler()`; wait for one queued work item for the returned delay, clamped to 1–10 ms; run it; apply a pending setup hide; `service_flush_gate()`; log the measured VSYNC period once (after 8 VSYNCs: `VSYNC period … us (… Hz), expected about 26441 us`); refresh the LVGL heap snapshot every 15 s for `slate_display_heap_metrics()`.
 
+### While an application image is written
+
+Writing flash turns the cache off on both cores, and the core that is not writing spins in `ipc1` or `ipc0` until the write is done. `slate_lvgl` is the only busy task pinned to core 1, so at priority 4 it took whatever the writer left of that core, and `IDLE1` could go long enough without running to trip the task watchdog's 5 s (`CONFIG_ESP_TASK_WDT_TIMEOUT_S`; #195).
+
+`slate_display_flash_write_begin()` and `slate_display_flash_write_end()` bracket a writer. While at least one is open, `slate_lvgl` runs at `tskIDLE_PRIORITY`, sharing core 1 with `IDLE1` tick by tick; the last end restores priority 4. The count and the priority change sit under one mutex, created in `slate_display_init()` and never freed, so two overlapping writers cannot leave the task at the wrong priority. Before `slate_display_init()`, or when the task never started, both calls do nothing. The callers are `upload_handler()` in `slate_ota` and the install job in `slate_update` ([updates-technical.md](updates-technical.md#development-ota)).
+
+Measured on the panel for #195, with the upload's own calls (`esp_ota_begin()` for 1 940 784 B, then 4 KB `esp_ota_write()`s from PSRAM, back to back, about 12.5 s in all) and with no network:
+
+| Screen during the write | Priority 4 | Idle priority |
+|---|---|---|
+| redrawn in full on every pass: longest `IDLE1` gap | 1.3–2.9 s | 0.34–0.62 s |
+| redrawn in full: one pass (without a write: 44 ms on average, 101 ms at most) | 1.3–2.9 s | up to 4.8 s |
+| static: longest `IDLE1` gap | 1.6–1.8 s | 0.37–0.41 s |
+
+In every run the writer's spinning took 59–72 % of core 1 through `ipc1`, and the write took as long at either priority (about 9.8 s after the erase). A real upload also has the network's tasks on the cores, which is how the gap in #195 reached 5 s. Two alternatives measured worse or hide the fault: a sleep of 20 or 50 ms between passes left `IDLE1` going up to 3.5 s without running, because the time is spent inside one pass. A longer watchdog timeout would only stop the warning.
+
 ### The flush gate
 
 One rendered frame per panel scan, without blocking the task:
@@ -95,7 +111,7 @@ There is no calibration. `indev_read_cb` reads one point and hands it to LVGL as
 Two observers sit between the controller and LVGL:
 
 - **Press observer** (`slate_touch_set_press_observer()`), registered by `slate_brightness`. It is asked once, at the first sample of a press. When it returns true the press is consumed: LVGL sees the finger as released until it lifts, so a press that wakes a dark screen does not also operate the tile under it. Only a real zero-point sample ends the block; a failed read does not.
-- **Hold observer** (`slate_touch_set_hold_observer()`), registered by `slate_control_api` with 10 000 ms. When one uninterrupted press reaches the duration, the press is consumed through its release and the observer is called once, on the LVGL task. `slate_control_api` hands the work to its `slate_reset` task, which switches the UI to edit mode so the lifted finger cannot become a provider action, shows the factory reset card, erases the store and reboots ([API.md](../API.md#device-controls)).
+- **Hold observer** (`slate_touch_set_hold_observer()`), registered by `slate_control_api` with 10 000 ms. The hold is timed from the first sample of the press, and starts again (`no sample for <n> ms; the hold starts again`) when two samples of it are more than 1 s apart (`SLATE_TOUCH_HOLD_MAX_GAP_US`): a lifted finger between two samples is invisible, so separate taps on a slow LVGL task would otherwise add up to a hold. Samples normally arrive every 10 ms, later by one frame's drawing or one queued job; during a flash write one pass can take seconds ([While an application image is written](#while-an-application-image-is-written)), and a hold then keeps starting again. When one uninterrupted press reaches the duration, the press is consumed through its release and the observer is called once, on the LVGL task. `slate_control_api` hands the work to its `slate_reset` task, which switches the UI to edit mode so the lifted finger cannot become a provider action, shows the factory reset card, erases the store and reboots ([API.md](../API.md#device-controls)).
 
 Each press and release is logged with its coordinates; a release also logs its duration and sample rate.
 
@@ -141,6 +157,7 @@ The rows are sorted by name in byte order, because `posix_for()` binary-searches
 | `slate_display_brightness_set(percent)`, `slate_display_backlight_set(on)` | safe from any task; described under [Backlight](#backlight) |
 | `slate_display_brightness_level(void)`, `slate_display_backlight_is_on(void)`, `slate_display_backlight_mode(void)` | the level the hardware is producing, whether it is above 0, and the live variant |
 | `slate_display_ready(void)`, `slate_display_setup_active(void)` | whether bring-up succeeded; whether a setup, recovery or factory reset presentation is up |
+| `slate_display_flash_write_begin(void)`, `slate_display_flash_write_end(void)` | bracket an application-image write; counted, safe from any task, no-ops before `slate_display_init()`. Described under [While an application image is written](#while-an-application-image-is-written) |
 | `slate_display_heap_metrics(out)` | the LVGL heap snapshot taken on the task (`available` is false before bring-up), read by `GET /status` ([API.md](../API.md#get-status)) and the WebSocket `status` frame ([API.md](../API.md#websocket)) |
 
 `slate_touch.h`: `slate_touch_init(i2c_bus, expander)` (LVGL task only; both arguments borrowed), `slate_touch_ready(void)`, `slate_touch_set_press_observer(observer, ctx)` and `slate_touch_set_hold_observer(duration_ms, observer, ctx)`. The setters are safe from any task, valid before or without a controller, and take `NULL` to clear; a hold needs a non-zero duration, and clearing one needs `0` and a `NULL` context.
@@ -234,6 +251,7 @@ The log, grouped by cause. `%s` is an `esp_err_t` name.
 - `no LVGL display; touch has nothing to report coordinates against`
 - `controller read: %s (%u so far)`, `coordinate read: %s (%u so far)` (W): the GT911 stopped answering; at most one line per 10 s
 - `coordinate outside the panel: ESP_ERR_INVALID_RESPONSE (%u so far)` (W): the controller reports a different resolution; the point was clamped
+- `no sample for %lld ms; the hold starts again` (I): the LVGL task did not poll the controller for over 1 s during a press, so the ten-second hold is timed from this sample
 - A bring-up step that failed is logged by `ESP_RETURN_ON_ERROR` with `interrupt line as output`, `interrupt line low`, `reset line`, `panel IO` or `GT911`; then `touch unavailable` above
 
 **The clock (`time`).** `unknown timezone "%s" — keeping the previous timezone` (W; not logged for a name of `SLATE_TIME_ZONE_MAX_LEN` (40) bytes or more, which is refused as `ESP_ERR_NOT_FOUND` before the lookup), which `slate_ui` follows with `timezone %s unavailable: ESP_ERR_NOT_FOUND — keeping the previous timezone` (W); `starting SNTP: %s` (W).
@@ -249,7 +267,7 @@ The log, grouped by cause. `%s` is an `esp_err_t` name.
 - `SLATE_DISPLAY_SELFTEST` (`slate_display_selftest()`) builds the setup card and the recovery banner on the LVGL task from a 32-byte SSID and a 64-byte passphrase and checks 13 things: that each fixture encoded its QR (so the text column is the narrow one), that the card's join row stays one line high and truncates with an ellipsis, that a short SSID renders in full in the same place, that the passphrase is printed in full, that no row runs into the one below it on either presentation, and that no presentation is left behind. It declines with `setup selftest skipped: …` when the panel did not initialise or a real setup card is on screen, which `app_main` logs as `setup card selftest did not run`. It ends with `selftest: <n> check(s), <n> failure(s)`.
 - CI's `Compile hardware self-tests` step in `.github/workflows/ci.yml` compiles `SLATE_DISPLAY_SELFTEST` together with `.github/sdkconfig.ci-pwm`, which is the only CI build containing the PWM backlight path. Compiling is all it does; self-tests run only on a panel ([testing.md](../guides/testing.md#firmware-self-tests)).
 
-Not covered by any test: the boot order and its degraded paths; the RGB timings, the flush gate and the VSYNC timeout (the boot log's measured VSYNC period is the only check); the backlight duty mapping and the pin refusals; the GT911 reset and address selection, the press and hold observers and the fault handling; the CH422G driver; SNTP; and `tools/tz/generate.sh` itself, beyond invariant 6's check that its two outputs agree. The bring-up pattern's corner targets and crosshair are the manual check for touch coordinates.
+Not covered by any test: the boot order and its degraded paths; the renderer's priority during a flash write, measured once for #195 with a probe that is not in the tree; the RGB timings, the flush gate and the VSYNC timeout (the boot log's measured VSYNC period is the only check); the backlight duty mapping and the pin refusals; the GT911 reset and address selection, the press and hold observers and the fault handling; the CH422G driver; SNTP; and `tools/tz/generate.sh` itself, beyond invariant 6's check that its two outputs agree. The bring-up pattern's corner targets and crosshair are the manual check for touch coordinates.
 
 ## See also
 

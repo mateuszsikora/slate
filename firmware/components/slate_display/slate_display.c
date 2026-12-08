@@ -169,6 +169,12 @@ static lv_timer_t *s_identify_timer;
 static unsigned s_identify_phase;
 static atomic_bool s_setup_presentation_active = ATOMIC_VAR_INIT(false);
 static atomic_bool s_setup_hide_pending = ATOMIC_VAR_INIT(false);
+/* How many application-image writers are running, and the lock that keeps the
+ * count and the LVGL task's priority in step. Created once and never freed: a
+ * writer may outlive a failed display bring-up. See slate_display_flash_write_begin(). */
+static StaticSemaphore_t s_flash_writers_lock_storage;
+static SemaphoreHandle_t s_flash_writers_lock;
+static unsigned s_flash_writers;
 
 static void identify_cleanup(void);
 
@@ -1594,6 +1600,9 @@ esp_err_t slate_display_init(void)
     portEXIT_CRITICAL(&s_vsync_lock);
     atomic_store_explicit(&s_flush_pending, false, memory_order_relaxed);
     atomic_store_explicit(&s_frame_presented, false, memory_order_relaxed);
+    if (s_flash_writers_lock == NULL) {
+        s_flash_writers_lock = xSemaphoreCreateMutexStatic(&s_flash_writers_lock_storage);
+    }
 
     s_work_queue = xQueueCreate(SLATE_DISPLAY_QUEUE_LEN, sizeof(slate_display_work_t));
     s_init_done = xSemaphoreCreateBinary();
@@ -1781,6 +1790,55 @@ void slate_display_heap_metrics(slate_display_heap_metrics_t *out)
     portENTER_CRITICAL(&s_heap_metrics_lock);
     *out = s_heap_metrics;
     portEXIT_CRITICAL(&s_heap_metrics_lock);
+}
+
+/*
+ * #195, measured on the panel with the upload's own calls (esp_ota_begin() for
+ * 1.94 MB, then 4 KB esp_ota_write()s from PSRAM) and the screen redrawn in
+ * full on every pass. The writer's cache-off windows took 59–72 % of CPU 1
+ * through ipc1, whatever the renderer did; that is the price of writing flash
+ * and nothing here changes it. At its own priority the renderer took nearly
+ * all of the rest: one pass stretched from 44 ms to 1.3–2.9 s, and IDLE1 went
+ * up to 2.9 s without running. A real upload adds the network's tasks to that,
+ * and #195's log has IDLE1 missing the task watchdog's 5 s.
+ *
+ * At the idle priority the two share CPU 1 tick by tick. The same run kept
+ * IDLE1's longest gap to 0.6 s (0.4 s on a static screen, against 1.8 s), and
+ * the write took as long as before. Two things measured worse are kept out:
+ * a sleep between passes (a pass is where the time goes, and IDLE1 still went
+ * 3.5 s), and a longer watchdog (it would hide this rather than fix it).
+ *
+ * The cost is the renderer's share during the write: it fell from 9–11 % of
+ * CPU 1 to 4 %, so a full-screen frame takes seconds rather than 44 ms. A write
+ * that succeeds ends in a reboot; one that fails ends here, at priority 4 again.
+ */
+static void flash_writers_change(bool begin)
+{
+    if (s_flash_writers_lock == NULL) {
+        return;
+    }
+
+    xSemaphoreTake(s_flash_writers_lock, portMAX_DELAY);
+    if (begin) {
+        s_flash_writers++;
+    } else if (s_flash_writers > 0) {
+        s_flash_writers--;
+    }
+    if (s_task != NULL) {
+        vTaskPrioritySet(s_task, s_flash_writers > 0 ? tskIDLE_PRIORITY
+                                                     : SLATE_DISPLAY_TASK_PRIORITY);
+    }
+    xSemaphoreGive(s_flash_writers_lock);
+}
+
+void slate_display_flash_write_begin(void)
+{
+    flash_writers_change(true);
+}
+
+void slate_display_flash_write_end(void)
+{
+    flash_writers_change(false);
 }
 
 #ifdef SLATE_DISPLAY_SELFTEST
