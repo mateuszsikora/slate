@@ -168,9 +168,55 @@ def setup_lamp(board, *, screen_off_after=0, size=(1, 1), state=None):
     return network, headers, ws, outputs, touch
 
 
+# slate_ui.c: UI_BAR_HEIGHT (56) rows of bar, then UI_MARGIN (14) of
+# background above the tile at (0, 0), which spans rows 70-193 and columns
+# 14-197. The 2-pixel outline of a pending or failed action is drawn outside
+# the tile, so the rectangle compared here, inside the tile, never holds it.
+BAR_EDGE_ROW = 56
+# UI_GAP (12) rows of background below the tile, before grid row 1.
+GAP_ROW = 200
+TILE_ROWS = range(72, 180)
+TILE_COLUMNS = range(16, 190)
+# How far realign() looks for the bar's edge, either way: four rows.
+REALIGN_LIMIT = 6400
+
+
+def realign(rgb565, width):
+    """The frame's bytes in panel order, undoing esp32sim's rotation (#215).
+
+    esp32sim can hand over every frame after an RGB DMA restart rotated along
+    its byte stream, by an amount that need not be a whole pixel. The bar's
+    last row is one colour and the two rows below it are one other colour, the
+    background, so there is exactly one offset within REALIGN_LIMIT bytes at
+    which that edge lines up with BAR_EDGE_ROW, whole pixels included. The
+    same background must also fill the two rows from GAP_ROW, under the tile.
+    That rules out the edge between the frame's last row and the top of the
+    bar, which a rotation of 52 to 60 rows would otherwise put there.
+    """
+    row = width * 2
+    edge, gap = BAR_EDGE_ROW * row, GAP_ROW * row
+    found = []
+    for shift in range(-REALIGN_LIMIT, REALIGN_LIMIT + 1):
+        bar = rgb565[edge - row + shift:edge + shift]
+        below = rgb565[edge + shift:edge + 2 * row + shift]
+        background = below[:2] * 2 * width
+        if (bar[:2] != below[:2] and bar == bar[:2] * width and below == background
+                and rgb565[gap + shift:gap + 2 * row + shift] == background):
+            found.append(shift)
+    if len(found) != 1:
+        raise AssertionError(
+            f"found {len(found)} offsets within {REALIGN_LIMIT} bytes at which the bar ends at "
+            f"row {BAR_EDGE_ROW}, not one: esp32sim rotated the frame further, or the dashboard "
+            "has changed (#215)"
+        )
+    shift = found[0]
+    return rgb565[shift:] + rgb565[:shift]
+
+
 def tile_pixels(board):
+    """The RGB565 bytes inside the light tile at (0, 0), clock and bar excluded."""
     image = board.display.image()
     assert (image.width, image.height) == (800, 480)
-    # Exclude the clock/system bar; compare only the compact light tile.
-    return b"".join(image.rgb565[(y * 800 + 16) * 2:(y * 800 + 190) * 2]
-                    for y in range(72, 180))
+    frame = realign(image.rgb565, image.width)
+    return b"".join(frame[(y * image.width + TILE_COLUMNS.start) * 2:(y * image.width + TILE_COLUMNS.stop) * 2]
+                    for y in TILE_ROWS)
