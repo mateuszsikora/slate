@@ -180,6 +180,26 @@ bool slate_display_setup_active(void);
 /** @brief Which backlight variant is live on this board. */
 slate_display_backlight_mode_t slate_display_backlight_mode(void);
 
+/**
+ * @brief Give CPU 1 back to the idle task while an application image is written.
+ *
+ * Writing flash turns the cache off on both cores, and the core that is not
+ * writing spins until it is back. The LVGL task is the only busy task pinned to
+ * that core, and at its own priority it takes the rest, so the idle task went
+ * long enough without running to trip the task watchdog (#195).
+ * Between begin and end the LVGL task runs at the idle priority instead and
+ * shares the core with it. The screen keeps updating and touch keeps working,
+ * but slowly: a full-screen redraw measured up to 4.8 s during a write.
+ *
+ * Call begin before esp_ota_begin(), which erases, and end once the last flash
+ * write is done, on every path. Calls are counted, so two writers may overlap.
+ * Safe from any task; does nothing before slate_display_init().
+ */
+void slate_display_flash_write_begin(void);
+
+/** @brief End what slate_display_flash_write_begin() began. */
+void slate_display_flash_write_end(void);
+
 #ifdef SLATE_DISPLAY_SELFTEST
 /**
  * @brief Check §9's setup card against the worst input §9.2 allows.

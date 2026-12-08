@@ -14,12 +14,16 @@
 # second build knob below, because the panels the browser flasher installs are
 # exactly the ones nobody can rebuild.
 #
+# `slate_display` is private, for the reason slate_ota names it: an install
+# lowers the renderer's priority while it writes flash (#195).
+#
 idf_component_register(
     SRCS "slate_update.c"
     INCLUDE_DIRS "include"
     REQUIRES slate_api slate_config slate_ota slate_store slate_wifi
              app_update esp_app_format esp_http_client esp_partition esp_system esp_timer
              esp-tls freertos json mbedtls
+    PRIV_REQUIRES slate_display
 )
 
 #

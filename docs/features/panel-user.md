@@ -85,7 +85,7 @@ When the screen is on, at what level, and when it goes dark is the brightness sc
 
 4. The panel restarts within a second of the erase, with no dashboard, no Wi-Fi network, no administrator security settings, no External API keys and no Home Assistant or Tuya credentials, and raises its setup access point ([setup-user.md](setup-user.md)).
 
-The tile under your finger is not operated by the hold. It works on any screen, including the setup card, which reminds you of it: `Recovery: hold anywhere on the screen for 10 seconds to erase all settings.` The editor's factory reset does the same erase after asking first ([editor-user.md](editor-user.md)).
+The tile under your finger is not operated by the hold. It works on any screen, including the setup card, which reminds you of it: `Recovery: hold anywhere on the screen for 10 seconds to erase all settings.` While the panel is writing a firmware update, the hold may not count: the panel then reads the touchscreen too rarely to tell a held finger from separate taps, and starts the ten seconds again after each gap. The editor's factory reset does the same erase after asking first ([editor-user.md](editor-user.md)).
 
 ## Tell two panels apart
 

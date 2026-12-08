@@ -8,11 +8,15 @@
 # `slate_api` is where the route and the token check live (§4.3) — this
 # component never touches esp_http_server without going through it.
 #
+# `slate_display` is private: an upload lowers the renderer's priority while it
+# writes flash, so the idle task on the renderer's core keeps running (#195).
+#
 idf_component_register(
     SRCS "slate_ota.c"
     INCLUDE_DIRS "include"
     REQUIRES slate_api app_update bootloader_support esp_app_format esp_netif esp_partition
              esp_system esp_timer freertos json lwip
+    PRIV_REQUIRES slate_display
 )
 
 if(DEFINED SLATE_OTA_SELFTEST)
