@@ -173,6 +173,8 @@ def setup_lamp(board, *, screen_off_after=0):
 # 14-197. The 2-pixel outline of a pending or failed action is drawn outside
 # the tile, so the rectangle compared here, inside the tile, never holds it.
 BAR_EDGE_ROW = 56
+# UI_GAP (12) rows of background below the tile, before grid row 1.
+GAP_ROW = 200
 TILE_ROWS = range(72, 180)
 TILE_COLUMNS = range(16, 190)
 # How far realign() looks for the bar's edge, either way: four rows.
@@ -186,15 +188,20 @@ def realign(rgb565, width):
     its byte stream, by an amount that need not be a whole pixel. The bar's
     last row is one colour and the two rows below it are one other colour, the
     background, so there is exactly one offset within REALIGN_LIMIT bytes at
-    which that edge lines up with BAR_EDGE_ROW, whole pixels included.
+    which that edge lines up with BAR_EDGE_ROW, whole pixels included. The
+    same background must also fill the two rows from GAP_ROW, under the tile.
+    That rules out the edge between the frame's last row and the top of the
+    bar, which a rotation of 52 to 60 rows would otherwise put there.
     """
     row = width * 2
-    edge = BAR_EDGE_ROW * row
+    edge, gap = BAR_EDGE_ROW * row, GAP_ROW * row
     found = []
     for shift in range(-REALIGN_LIMIT, REALIGN_LIMIT + 1):
         bar = rgb565[edge - row + shift:edge + shift]
         below = rgb565[edge + shift:edge + 2 * row + shift]
-        if bar[:2] != below[:2] and bar == bar[:2] * width and below == below[:2] * 2 * width:
+        background = below[:2] * 2 * width
+        if (bar[:2] != below[:2] and bar == bar[:2] * width and below == background
+                and rgb565[gap + shift:gap + 2 * row + shift] == background):
             found.append(shift)
     if len(found) != 1:
         raise AssertionError(
