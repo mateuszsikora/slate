@@ -26,7 +26,7 @@ HTTP and WebSocket payloads follow [API.md](../API.md); dashboard documents foll
 
 | File | Values and reader |
 |---|---|
-| `requirements.txt` | Pins the host dependency to `esp32tl==0.7.0`; pip installs its pytest plugin and runtime tooling |
+| `requirements.txt` | Pins the host dependency to `esp32tl==0.9.0`; pip installs its pytest plugin and runtime tooling |
 | `pytest.ini` | `esp32tl_app_path = ../..` resolves to `firmware`; `esp32tl_board_profile_path = boards/slate.toml`; `testpaths = .`; `addopts = -ra`; `esp32tl_watch_resets = true` rejects unexpected firmware resets during waits; `timeout = 120` is pytest's wall-time limit per test |
 | `boards/slate.toml` | Profile `slate`, `chip = "esp32s3"`, 16 MiB flash, 8 MiB PSRAM; I2C bus `panel` uses SDA 8 and SCL 9 |
 | `slate_support.py` | Test-owned Wi-Fi settings and optional PIN `1234`; PIN provisioning uses the store's v1 authentication record with a deterministic 16-byte salt and PBKDF2-HMAC-SHA256, 50,000 iterations |
