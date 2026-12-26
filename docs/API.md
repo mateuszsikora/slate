@@ -135,6 +135,8 @@ discarded after a refusal. Two other waits have their own:
 
 Why the limits on a refused body are where they are:
 [the decision](decisions/architecture.md#a-small-refused-body-is-read-before-the-connection-closes).
+Why a body the endpoint reads has these two limits:
+[the decision](decisions/architecture.md#a-body-is-read-within-one-time-limit-for-the-whole-of-it).
 
 ## Endpoints
 
