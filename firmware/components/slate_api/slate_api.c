@@ -112,7 +112,8 @@ esp_err_t slate_api_send_error(httpd_req_t *req, const char *status, const char 
  * The time limit covers the whole body, not one read: recv_wait_timeout alone
  * would give a client that sends a byte at a time five seconds for each. A
  * handler that already consumed the body leaves nothing to read, and
- * httpd_req_recv() then returns 0 at once.
+ * httpd_req_recv() then returns 0 at once. Bytes sent after the declared body,
+ * such as a pipelined request, are not read and still end in a RST.
  */
 static void discard_small_body(httpd_req_t *req)
 {

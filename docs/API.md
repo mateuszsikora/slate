@@ -89,8 +89,9 @@ A refusal of a request that declared a body carries `Connection: close`, whether
 or not the endpoint read the body. Send the next request on a new connection.
 The panel closes the old one itself, except after the refusals of `POST /ha` and
 `POST /tuya` that come once the body was accepted, such as `ha_busy` and
-`ha_auth_invalid`: those leave the closing to the client. A refusal of a request without a body keeps the
-connection, except on `POST /ota/upload`, which always closes it.
+`ha_auth_invalid`: those leave the closing to the client. A refusal of a request
+without a body keeps the connection, except on `POST /ota/upload`, which always
+closes it.
 
 What happens to a body the endpoint did not read depends on its declared
 `Content-Length`:
@@ -98,18 +99,25 @@ What happens to a body the endpoint did not read depends on its declared
 - **Up to 1024 bytes:** the panel sends the refusal, then reads and discards the
   rest of the body for at most one second in total, then closes. A client that
   sends its whole body gets the whole response. That covers a PIN sent during
-  the lockout, and `401` on every endpoint whose body limit is under 1024 bytes.
+  the lockout, and a `401` sent before the body was read, on any endpoint.
 - **More than 1024 bytes:** the panel closes without waiting for the body. If
   part of it has already arrived, the close is a TCP reset, which can cut the
   response short, so the client may see a dropped connection instead of the
   status. This can happen when a dashboard document or a firmware image is
   refused before it is read, with `401` or `413` for example.
 
-The panel answers HTTP from one task, and these limits are what keeps a slow
-client from holding it. They start with the first byte of the body: ESP-IDF's
-server calls no endpoint before that. A client that declares a body and sends
-none of it gets `408 Request Timeout`, as `text/html`, after 5 seconds, and no
-other request is answered meanwhile. Why the limits are where they are:
+The panel answers HTTP from one task, so no other request is answered while it
+waits for a body. The limits above bound that wait only for a body that is being
+discarded after a refusal. Two other waits have their own:
+
+- **A body the endpoint reads itself** has 5 seconds for each read, not for the
+  whole body, so a client that keeps sending a few bytes at a time holds the
+  panel until the declared length has arrived. `POST /ota/upload` is the
+  exception: it gives up after 30 seconds without data, or 5 minutes in all.
+- **A body that never starts** gets `408 Request Timeout`, as `text/html`, after
+  5 seconds: ESP-IDF's server calls no endpoint before the first byte.
+
+Why the limits on a refused body are where they are:
 [the decision](decisions/architecture.md#a-small-refused-body-is-read-before-the-connection-closes).
 
 ## Endpoints

@@ -100,8 +100,10 @@ def test_large_stalled_body_does_not_hold_the_api(board):
     stalled = announce_upload(board, network, 1_000_000, sent="x")
     info = board.wait_until(network.http_client.get(BASE + "/info").response, within=seconds(0.5))
     assert info.status == 200
+    # Only the status: over 1024 bytes a refusal may be cut short. This one ends in a FIN
+    # because the parser took the single body byte in the same read as the headers.
     board.wait_until(stalled.closed, within=seconds(0.5))
-    assert_whole_401(stalled)
+    assert stalled.received.startswith(b"HTTP/1.1 401 Unauthorized\r\n"), stalled.text
 
 
 def test_trickled_small_body_holds_the_api_for_a_second_at_most(board):
