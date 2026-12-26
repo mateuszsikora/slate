@@ -38,8 +38,6 @@ GT911 report retries emit warning logs with the status byte and attempt numbers.
 
 Unexpected firmware resets fail waits with `UnexpectedReset` and the preceding console output. Test-requested resets and power cycles remain allowed. A separate teardown check rejects panic/assertion/abort output even without a reset.
 
-Pytest reports each scenario as passed, failed or expected to fail. The known PIN-body case reports `429 response truncated before TCP reset on unread PIN body; ownership unresolved`. This is a narrowly matched XFAIL; it does not mean the complete response was received. Append `-k 'pin_lockout and True' --runxfail` to surface the original failure. A separate bodyless case checks lockout and expiry.
-
 The command above writes logs under `build/esp32tl-logs` and JUnit results to `build/esp32tl-results.xml`. The dashboard publication test saves `dashboard.png` in its own directory below `build/esp32tl-tmp`. Pytest clears the supplied `--basetemp` directory on the next run, so copy screenshots elsewhere if they must be retained.
 
 A simulator pass verifies the exercised firmware paths. It does not verify physical display timing, electrical behavior or the remaining stack margin on a real panel. Hardware verification is described in [CONTRIBUTING](../../CONTRIBUTING.md#verifying-and-what-to-do-when-you-cannot).

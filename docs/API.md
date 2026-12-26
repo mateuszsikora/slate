@@ -52,7 +52,9 @@ Authorization: Bearer <32-character session credential>
 It is an internal transport credential, not a recovery secret: it is never
 shown to the person, placed in a URL or stored in `localStorage`. A new page or
 mDNS-origin move starts a new session and asks for the PIN again. Five failed
-PIN attempts return `429 try_later` with `Retry-After: 30`. Changing the PIN or
+PIN attempts return `429 try_later` with `Retry-After: 30`. Until that time has
+passed every attempt gets the same answer, with the seconds left in
+`Retry-After`, and the PIN it carries is not checked. Changing the PIN or
 factory-resetting the panel rotates the credential.
 
 The editor can also create named External API keys. Those keys are accepted
@@ -80,6 +82,34 @@ stopped before its stated length), `invalid_json`, `too_large` (413) and
 answer a cut-short one with `invalid_json`; and `POST /session`, with a PIN
 set, answers an empty, oversized or unparsable body with `401 invalid_pin`,
 which counts toward `429 try_later` like a wrong PIN.
+
+### Refusing a request that has a body
+
+A refusal of a request that declared a body carries `Connection: close`, whether
+or not the endpoint read the body. Send the next request on a new connection.
+The panel closes the old one itself, except after the refusals of `POST /ha` and
+`POST /tuya` that come once the body was accepted, such as `ha_busy` and
+`ha_auth_invalid`: those leave the closing to the client. A refusal of a request without a body keeps the
+connection, except on `POST /ota/upload`, which always closes it.
+
+What happens to a body the endpoint did not read depends on its declared
+`Content-Length`:
+
+- **Up to 1024 bytes:** the panel sends the refusal, then reads and discards the
+  rest of the body for at most one second in total, then closes. A client that
+  sends its whole body gets the whole response. That covers a PIN sent during
+  the lockout, and `401` on every endpoint whose body limit is under 1024 bytes.
+- **More than 1024 bytes:** the panel closes without waiting for the body. If
+  part of it has already arrived, the close is a TCP reset, which can cut the
+  response short, so the client may see a dropped connection instead of the
+  status. This can happen when a dashboard document or a firmware image is
+  refused before it is read, with `401` or `413` for example.
+
+The panel answers HTTP from one task, and these limits are what keeps a slow
+client from holding it. They start with the first byte of the body: ESP-IDF's
+server calls no endpoint before that. A client that declares a body and sends
+none of it gets `408 Request Timeout`, as `text/html`, after 5 seconds, and no
+other request is answered meanwhile.
 
 ## Endpoints
 

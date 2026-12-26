@@ -62,6 +62,11 @@ static root_page_t s_roots[SLATE_API_ROOT_EDITOR + 1];
 #define PIN_FAILURE_LIMIT 5
 #define PIN_BLOCK_SECONDS 30
 
+/* Every route's own body limit fits under this except those of the dashboard
+ * document and the firmware image. */
+#define REFUSED_BODY_MAX 1024
+#define REFUSED_BODY_BUDGET_US (1000 * 1000)
+
 static unsigned s_pin_failures;
 static int64_t s_pin_block_until_us;
 
@@ -96,6 +101,54 @@ esp_err_t slate_api_send_error(httpd_req_t *req, const char *status, const char 
 }
 
 /*
+ * Read and discard what is left of a refused request's body, within bounds.
+ *
+ * lwIP answers a close with unread received bytes with a RST and drops
+ * whatever is still in its send queue (tcp_close_shutdown() in tcp.c), so a
+ * refusal sent over an unread body reaches the client cut short or not at all.
+ * Reading the body first makes the close a FIN, which lwIP sends after the
+ * queued response.
+ *
+ * The time limit covers the whole body, not one read: recv_wait_timeout alone
+ * would give a client that sends a byte at a time five seconds for each. A
+ * handler that already consumed the body leaves nothing to read, and
+ * httpd_req_recv() then returns 0 at once.
+ */
+static void discard_small_body(httpd_req_t *req)
+{
+    int fd = httpd_req_to_sockfd(req);
+    struct timeval configured;
+    socklen_t len = sizeof(configured);
+    if (fd < 0 || getsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &configured, &len) != 0) {
+        return;
+    }
+
+    char discarded[64];
+    const int64_t deadline = esp_timer_get_time() + REFUSED_BODY_BUDGET_US;
+    for (;;) {
+        /* lwIP counts this timeout in milliseconds and reads zero as forever. */
+        int64_t left_ms = (deadline - esp_timer_get_time()) / 1000;
+        if (left_ms <= 0) {
+            break;
+        }
+        struct timeval left = {
+            .tv_sec = left_ms / 1000,
+            .tv_usec = (left_ms % 1000) * 1000,
+        };
+        if (setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &left, sizeof(left)) != 0 ||
+            httpd_req_recv(req, discarded, sizeof(discarded)) <= 0) {
+            break;
+        }
+    }
+    /* The body may have carried a PIN or a token. */
+    explicit_bzero(discarded, sizeof(discarded));
+
+    /* A refusal sent from an asynchronous handler does not close the socket,
+     * so the next request on it must find the server's own timeout. */
+    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &configured, sizeof(configured));
+}
+
+/*
  * A rejected request whose body was not consumed leaves esp_http_server to
  * drain it before serving anyone else. The server does that on the one HTTP
  * task, in CONFIG_HTTPD_PURGE_BUF_LEN chunks of 32 bytes, and stops only when a
@@ -110,6 +163,12 @@ esp_err_t slate_api_send_error(httpd_req_t *req, const char *status, const char 
  * the same request receives the same connection policy whichever component
  * parsed it. Routes such as OTA that always abandon a refused upload use the
  * explicit unconditional variant, including for an empty upload.
+ *
+ * A body declared no larger than REFUSED_BODY_MAX is discarded before the
+ * close, so the client can read the answer. The response goes out first: a
+ * client that never finishes its body still has the whole budget to receive
+ * it. A larger body is not waited for at all, and the close can cut the
+ * response short if part of that body has arrived.
  */
 static esp_err_t refuse_with_policy(httpd_req_t *req, const char *status,
                                     const char *error, bool close_connection)
@@ -119,6 +178,9 @@ static esp_err_t refuse_with_policy(httpd_req_t *req, const char *status,
     }
 
     esp_err_t err = slate_api_send_error(req, status, error);
+    if (err == ESP_OK && req->content_len > 0 && req->content_len <= REFUSED_BODY_MAX) {
+        discard_small_body(req);
+    }
     return close_connection ? ESP_FAIL : err;
 }
 
