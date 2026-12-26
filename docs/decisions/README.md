@@ -15,6 +15,7 @@ Read this before deciding anything: the question may already be settled. Each ro
 | [ADR-5: The screen is the preview](architecture.md#adr-5-the-screen-is-the-preview) | [`architecture.md`](architecture.md) | decided (#42) |
 | [ADR-6: Assets are compiled into the firmware](architecture.md#adr-6-assets-are-compiled-into-the-firmware) | [`architecture.md`](architecture.md) | decided (#42) |
 | [Delivery confirms an action whose state is already reported](architecture.md#delivery-confirms-an-action-whose-state-is-already-reported) | [`architecture.md`](architecture.md) | decided (#216) |
+| [A small refused body is read before the connection closes](architecture.md#a-small-refused-body-is-read-before-the-connection-closes) | [`architecture.md`](architecture.md) | decided (#222) |
 | [Components are added one at a time, as real dashboards demand them](architecture.md#components-are-added-one-at-a-time-as-real-dashboards-demand-them) | [`architecture.md`](architecture.md) | postponed (#42) |
 | [A remote preview is a snapshot of the screen, and waits](architecture.md#a-remote-preview-is-a-snapshot-of-the-screen-and-waits) | [`architecture.md`](architecture.md) | postponed (#42) |
 | [Historical charts are postponed](architecture.md#historical-charts-are-postponed) | [`architecture.md`](architecture.md) | postponed (#42) |

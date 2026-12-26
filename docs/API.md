@@ -109,7 +109,8 @@ The panel answers HTTP from one task, and these limits are what keeps a slow
 client from holding it. They start with the first byte of the body: ESP-IDF's
 server calls no endpoint before that. A client that declares a body and sends
 none of it gets `408 Request Timeout`, as `text/html`, after 5 seconds, and no
-other request is answered meanwhile.
+other request is answered meanwhile. Why the limits are where they are:
+[the decision](decisions/architecture.md#a-small-refused-body-is-read-before-the-connection-closes).
 
 ## Endpoints
 
