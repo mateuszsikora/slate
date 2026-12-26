@@ -46,6 +46,31 @@ def answer(board, exchange):
     return board.wait_until(exchange.response, within=seconds(10))
 
 
+def open_request(board, network, method, path, length, *, sent="", headers=None):
+    """Send a request that declares a body of `length` bytes, with only `sent` of that body."""
+    connection = network.connect(80)
+    board.wait_until(connection.established, within=seconds(2))
+    head = f"{method} {BASE}{path} HTTP/1.1\r\nHost: slate\r\nContent-Length: {length}\r\n"
+    head += "".join(f"{name}: {value}\r\n" for name, value in (headers or {}).items())
+    connection.write(f"{head}\r\n{sent}")
+    return connection
+
+
+def trickle(board, connection, *, every, count):
+    """Send `count` more bytes of a body, one every `every`."""
+    for _ in range(count):
+        board.wait(every)
+        connection.write(" ")
+
+
+def assert_whole_refusal(connection, status, error):
+    """`status` and `{"error": error}` arrived in full, on a connection the device closes."""
+    head, _, body = connection.received.partition(b"\r\n\r\n")
+    assert head.startswith(f"HTTP/1.1 {status}\r\n".encode()), connection.text
+    assert b"\r\nConnection: close" in head
+    assert body == f'{{"error":"{error}"}}'.encode()
+
+
 def login(board, network, *, pin=None):
     response = answer(board, network.http_client.post(
         BASE + "/session", json={} if pin is None else {"pin": pin}

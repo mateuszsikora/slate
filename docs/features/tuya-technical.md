@@ -197,7 +197,7 @@ There is no Kconfig option and no setting in the dashboard; the only runtime con
 
 | Status and code | Cause | Editor |
 |---|---|---|
-| `400 empty_body`, `400 truncated`, `413 too_large`, `400 invalid_json` | the body is missing, cut short, 384 bytes or more, or not a JSON object | `Tuya could not be configured (<code>).` |
+| `400 empty_body`, `400 truncated`, `413 too_large`, `400 invalid_json` | the body is missing, cut short (including not all arrived 5 s after reading started, `slate_api_recv_body()`), 384 bytes or more, or not a JSON object | `Tuya could not be configured (<code>).` |
 | `400 region_required`, `region_unknown`, `access_id_required`, `access_id_too_long`, `secret_required`, `secret_too_long`, `uid_required`, `uid_too_long` | a missing, unknown or over-long field | `Check the four fields.` |
 | `400 uid_invalid` | the UID has a character other than `[A-Za-z0-9._~-]`, usually an e-mail address, or is `.` or `..` (`slate_tuya_client_uid_valid()`) | `The app account UID is the ID shown on iot.tuya.com under the linked app account, not an e-mail address.` |
 | `422 tuya_auth_failed` | the test failed with an auth kind | `Tuya rejected those credentials.` |

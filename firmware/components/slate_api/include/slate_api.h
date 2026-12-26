@@ -203,6 +203,26 @@ esp_err_t slate_api_refuse(httpd_req_t *req, const char *status, const char *err
 esp_err_t slate_api_refuse_and_close(httpd_req_t *req, const char *status,
                                      const char *error);
 
+/**
+ * @brief Read a request's whole declared body, within one time limit.
+ *
+ * Reads `req->content_len` bytes into `buffer`, which holds `size` bytes, and
+ * adds no terminator. The limit covers the whole body however the client
+ * splits it, counted from this call: 5 seconds for a body of up to 1024 bytes,
+ * 30 seconds for a larger one. esp_http_server's own receive timeout applies to
+ * each read instead, so a client that sent a byte every few seconds would hold
+ * the one HTTP task until the declared length arrived. The socket's receive
+ * timeout is restored before this returns, so a connection that serves another
+ * request, or passes to an asynchronous handler, finds the server's own.
+ *
+ * Returns ESP_OK once the whole body is in `buffer`; ESP_ERR_TIMEOUT when the
+ * limit passed first; ESP_ERR_INVALID_SIZE when the body would not fit, with
+ * nothing read; ESP_FAIL when the connection ended or a read failed. A refusal
+ * sent after a failure through slate_api_refuse() reads what is left of a body
+ * of up to 1024 bytes for up to one second more.
+ */
+esp_err_t slate_api_recv_body(httpd_req_t *req, char *buffer, size_t size);
+
 #ifdef SLATE_API_SELFTEST
 
 /**

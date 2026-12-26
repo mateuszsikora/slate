@@ -1421,15 +1421,10 @@ static const char *read_body(httpd_req_t *req, char *buffer, size_t size)
     if (req->content_len >= size) {
         return "too_large";
     }
-    size_t received = 0;
-    while (received < req->content_len) {
-        int chunk = httpd_req_recv(req, buffer + received, req->content_len - received);
-        if (chunk <= 0) {
-            return "truncated";
-        }
-        received += (size_t)chunk;
+    if (slate_api_recv_body(req, buffer, size - 1) != ESP_OK) {
+        return "truncated";
     }
-    buffer[received] = '\0';
+    buffer[req->content_len] = '\0';
     return NULL;
 }
 

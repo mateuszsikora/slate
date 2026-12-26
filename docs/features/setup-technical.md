@@ -189,7 +189,7 @@ From `POST /wifi` (`wifi_set_handler()`), all `400` unless noted:
 |---|---|
 | `empty_body` | `Content-Length` 0 |
 | `too_large` (413) | `Content-Length` 512 or more |
-| `truncated` | the connection ended before the body was read |
+| `truncated` | the connection ended before the body was read, or the body had not all arrived 5 s after reading started (`slate_api_recv_body()`, [its time limit](../API.md#refusing-a-request-that-has-a-body)); anyone on the setup AP can send this form, so a client that trickles it holds the HTTP task for 6 s at most |
 | `invalid_json` | not a JSON object, or `password`, `setup_password` or `admin_pin` present and neither a string nor `null` |
 | `ssid_required` | `ssid` missing, not a string, or empty |
 | `ssid_too_long` | `ssid` over 32 bytes |
