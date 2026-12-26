@@ -78,6 +78,16 @@ So when a successful result arrives and the confirmed state already reports ever
 
 **Rejected:** a capability saying whether a provider reports motion, so that stop could stay disabled at rest where motion is known, because it would add a field to §5.2's normalized capabilities to switch one button off, and an assumed-state cover would still need the always-enabled stop. **Rejected:** creating no pending state for such an action, because the tap would then show nothing until the provider answers, and a refusal could not revert anything. **Rejected:** keeping stop disabled while the cover is at rest, because that is what left Tuya covers with a stop that can never be tapped (#208).
 
+## A small refused body is read before the connection closes
+
+Status: decided (#222)
+
+The panel answers HTTP from one task, so a refusal cannot wait for whatever body the client announced: esp_http_server would read it to the end, however slowly it came. Closing at once has its own cost. lwIP answers a close over unread bytes with a RST and drops what is still queued to send, so the client loses part of the refusal. A PIN sent during the lockout could get only 84 bytes of the `429`, and a `401` sent before the body was read was cut short in the same way.
+
+So `refuse_with_policy()` in `firmware/components/slate_api/slate_api.c` sends the refusal first. If the declared `Content-Length` is at most 1024 bytes (`REFUSED_BODY_MAX`), it then reads and discards what is left for at most one second in total (`REFUSED_BODY_BUDGET_US`), and closes. A larger body is not waited for. 1024 bytes is above the body limit of every route except the dashboard document and the firmware image. What a client sees is in [API.md](../API.md#refusing-a-request-that-has-a-body). Measured on a panel over Wi-Fi: esp_http_server parses in 128-byte blocks, so the body is left unread only when it runs past the block that ends the headers. Of 128 requests with a 14-byte PIN body, one for each position in a block, 13 lost the end of the `429` before this change and none after it.
+
+**Rejected:** closing at once whatever the size, because the client then sees a dropped connection instead of the reason. **Rejected:** reading a body of any size within the same second, because a firmware image does not arrive in a second, so every refused upload would hold the HTTP task that long and still be cut off. A refused dashboard document above 1024 bytes can therefore still be cut short. **Rejected:** limiting each read instead of the whole body, because a client that sends a byte at a time never reaches such a limit. **Rejected:** reading the body before answering, because a client that never finishes it would wait out the second for an answer that was ready. **Rejected:** reading the PIN in the session handler only, because every route behind the shared credential check refuses the same way.
+
 ## Components are added one at a time, as real dashboards demand them
 
 Status: postponed (#42)

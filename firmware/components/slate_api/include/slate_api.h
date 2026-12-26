@@ -186,6 +186,9 @@ esp_err_t slate_api_send_error(httpd_req_t *req, const char *status, const char 
  * Sends the same error document as slate_api_send_error(). A request that
  * declared a body closes its connection after the response so esp_http_server
  * cannot hold the API task while purging bytes the handler did not consume.
+ * A declared body of up to 1024 bytes is first read and discarded, for at most
+ * one second, because closing over unread bytes would reset the connection and
+ * cut the response short.
  * Body-less requests keep the connection when the response is sent cleanly.
  */
 esp_err_t slate_api_refuse(httpd_req_t *req, const char *status, const char *error);
