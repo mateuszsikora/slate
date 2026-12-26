@@ -101,10 +101,10 @@ What happens to a body the endpoint did not read depends on its declared
   sends its whole body gets the whole response. That covers a PIN sent during
   the lockout, and a `401` sent before the body was read, on any endpoint.
 - **More than 1024 bytes:** the panel closes without waiting for the body. If
-  part of it has already arrived, the close is a TCP reset, which can cut the
-  response short, so the client may see a dropped connection instead of the
-  status. This can happen when a dashboard document or a firmware image is
-  refused before it is read, with `401` or `413` for example.
+  part of it has arrived and is still unread, the close is a TCP reset, which
+  can cut the response short, so the client may see a dropped connection instead
+  of the status. This can happen when a dashboard document or a firmware image
+  is refused before it is read, with `401` or `413` for example.
 
 The panel answers HTTP from one task, so no other request is answered while it
 waits for a body. The limits above bound that wait only for a body that is being
