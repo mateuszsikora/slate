@@ -12,7 +12,7 @@ build/esp32tl-venv/bin/pip install -r firmware/tests/esp32tl/requirements.txt
 build/esp32tl-venv/bin/esp32tl runtime prepare
 ```
 
-The prepared runtime needs no Rust build or harness checkout. Build Slate's default development image using the [development guide](../guides/development.md), including the generated fonts and editor bundle. Tests read `firmware/build`; they do not rebuild it. Rebuild after firmware changes:
+The prepared runtime needs no Rust build or harness checkout. esp32tl keeps a separate runtime for each of its versions, so after `requirements.txt` changes the pinned version, run the `pip install` and `runtime prepare` commands again. Until `pip install` runs, the tests still use the old version. Between the two commands, each test errors with `esp32sim: runtime missing: run esp32tl runtime prepare`. Build Slate's default development image using the [development guide](../guides/development.md), including the generated fonts and editor bundle. Tests read `firmware/build`; they do not rebuild it. Rebuild after firmware changes:
 
 ```sh
 idf.py -C firmware build
