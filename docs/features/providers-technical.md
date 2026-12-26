@@ -199,7 +199,7 @@ The build flags `SLATE_STATE_SELFTEST` and `SLATE_ACTION_SELFTEST` compile in th
 
 | Status and code | Route | Cause |
 |---|---|---|
-| `400 invalid_json` | `POST` | empty body, or the body could not be read |
+| `400 invalid_json` | `POST` | empty body, or the body could not be read: the connection ended, or the body had not all arrived 5 s after reading started (`slate_api_recv_body()`) |
 | `413 too_large` | `POST` | body of 96 bytes or more |
 | `400 name_required` | `POST` | body is not a JSON object with a string `name` |
 | `400 name_invalid` | `POST` | `name` empty, longer than 32 bytes, or containing a control character |

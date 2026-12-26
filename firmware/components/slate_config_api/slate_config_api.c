@@ -89,18 +89,13 @@ static esp_err_t read_body(httpd_req_t *req, char **out, size_t *out_len)
         return slate_api_refuse(req, "500 Internal Server Error", "out_of_memory");
     }
 
-    size_t received = 0;
-    while (received < req->content_len) {
-        int chunk = httpd_req_recv(req, body + received, req->content_len - received);
-        if (chunk <= 0) {
-            free(body);
-            return slate_api_refuse(req, "400 Bad Request", "invalid_json");
-        }
-        received += (size_t) chunk;
+    if (slate_api_recv_body(req, body, req->content_len) != ESP_OK) {
+        free(body);
+        return slate_api_refuse(req, "400 Bad Request", "invalid_json");
     }
-    body[received] = '\0';
+    body[req->content_len] = '\0';
     *out = body;
-    *out_len = received;
+    *out_len = req->content_len;
     return ESP_OK;
 }
 

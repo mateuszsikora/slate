@@ -152,7 +152,7 @@ Build flag: `-DSLATE_HA_SELFTEST=1` compiles the self-tests below and runs them 
 
 | Route | Status and code | Cause |
 |---|---|---|
-| `POST /ha` | `400 empty_body`, `400 truncated` | No body, or the connection closed mid-body |
+| `POST /ha` | `400 empty_body`, `400 truncated` | No body, or the connection closed mid-body, or the body had not all arrived 5 s after `read_body` started reading it (`slate_api_recv_body()`) |
 | `POST /ha` | `413 too_large` | Body of 736 B or more |
 | `POST /ha` | `400 invalid_json`, `url_required`, `token_required`, `url_too_long`, `token_too_long`, `bad_url` | Shape checks, in that order |
 | `POST /ha` | `422 ha_auth_invalid` | Home Assistant answered `auth_invalid` |

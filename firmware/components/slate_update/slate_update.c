@@ -1163,16 +1163,11 @@ static esp_err_t install_handler(httpd_req_t *req)
         if (req->content_len >= sizeof(body)) {
             return slate_api_refuse(req, "413 Payload Too Large", "too_large");
         }
-        size_t received = 0;
-        while (received < req->content_len) {
-            int chunk = httpd_req_recv(req, body + received, req->content_len - received);
-            if (chunk <= 0) {
-                return slate_api_refuse(req, "400 Bad Request", "truncated");
-            }
-            received += chunk;
+        if (slate_api_recv_body(req, body, sizeof(body)) != ESP_OK) {
+            return slate_api_refuse(req, "400 Bad Request", "truncated");
         }
 
-        cJSON *root = cJSON_ParseWithLength(body, received);
+        cJSON *root = cJSON_ParseWithLength(body, req->content_len);
         if (root == NULL || !cJSON_IsObject(root)) {
             cJSON_Delete(root);
             return slate_api_refuse(req, "400 Bad Request", "invalid_json");
@@ -1239,16 +1234,11 @@ static esp_err_t settings_handler(httpd_req_t *req)
         return slate_api_refuse(req, "400 Bad Request", "empty_body");
     }
 
-    size_t received = 0;
-    while (received < req->content_len) {
-        int chunk = httpd_req_recv(req, body + received, req->content_len - received);
-        if (chunk <= 0) {
-            return slate_api_refuse(req, "400 Bad Request", "truncated");
-        }
-        received += chunk;
+    if (slate_api_recv_body(req, body, sizeof(body)) != ESP_OK) {
+        return slate_api_refuse(req, "400 Bad Request", "truncated");
     }
 
-    cJSON *root = cJSON_ParseWithLength(body, received);
+    cJSON *root = cJSON_ParseWithLength(body, req->content_len);
     if (root == NULL || !cJSON_IsObject(root)) {
         cJSON_Delete(root);
         return slate_api_refuse(req, "400 Bad Request", "invalid_json");

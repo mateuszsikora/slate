@@ -15,6 +15,7 @@ The esp32tl pytest plugin provides a fresh `board` fixture for each case. In `sl
 | Helper in `slate_support.py` | Purpose |
 |---|---|
 | `answer`, `ready`, `login` | Wait for complete HTTP responses, a listening server and an authenticated session |
+| `open_request`, `trickle`, `assert_whole_refusal` | Send a request head on a raw TCP connection with only part of its declared body, send more of it one byte at a time, and require a refusal that arrived whole with `Connection: close` |
 | `dashboard`, `put_config`, `publish` | Create dashboard input, return a PUT response, or require a successful 204 publication |
 | `editor`, `send`, `next_type`, `messages_of_type` | Authenticate a WebSocket, send JSON, await a message type and inspect received messages |
 | `lamp_state`, `post_state`, `resources` | Send direct-provider snapshots and read confirmed resource state |
@@ -57,10 +58,10 @@ The register model is deliberately small:
 | `test_configuration.py` | Refused schema/overlap/duplicate IDs preserve configuration across reset; edit preview, explicit exit, expiry and persistence across power cycle |
 | `test_connectivity.py` | Boot-log replay and three status frames; WS authentication and ping/pong; Wi-Fi outage/recovery |
 | `test_dashboard.py` | Panel initialization, publication, screenshot and missing-panel negative control |
-| `test_device_api.py` | HTTP authentication, validation, boot persistence and PIN lockout, with and without a PIN sent during it; a refusal reaches a client that sent up to 1024 bytes of body; a large body that stalls after its first byte does not delay the next request, a trickled small one delays it by a second at most, and one that never starts by the server's own 5 s |
+| `test_device_api.py` | HTTP authentication, validation, boot persistence and PIN lockout, with and without a PIN sent during it; a refusal reaches a client that sent up to 1024 bytes of body; a large body that stalls after its first byte does not delay the next request, a trickled small one delays it by a second at most, and one that never starts by the server's own 5 s; a PIN body trickled byte by byte gets `400 truncated` and holds the next request 6 s at most, a dashboard 30 s at most with `400 invalid_json`; a PIN body and a dashboard sent in pieces within those limits are accepted, and the connection then gives its next body the server's own 5 s to start |
 | `test_integrations.py` | HA rejects credentials without persisting them; a stored connection is erased by `DELETE /ha`, which answers after the reload; a `DELETE /ha` behind a full configuration queue is refused with `ha_busy` and erases nothing |
 | `test_provider_contract.py` | Invalid snapshots preserve state; exclusive consumer, key scope/redaction and revocation; a station drop releases the consumer so a new session can attach |
-| `test_setup_ap.py` | Setup AP permits provisioning information but denies administrative status and sessions; the setup card follows each failed submission |
+| `test_setup_ap.py` | Setup AP permits provisioning information but denies administrative status and sessions; the setup card follows each failed submission; a `POST /wifi` form trickled byte by byte gets `400 truncated` and holds the next request 6 s at most |
 
 The long-lived WebSocket, edit-expiry and screen-sleep cases require the [WebSocket task budget](../API.md#websocket-task-budget). They reproduced the stack overflow with the earlier smaller stack. The suite is local-only and measures scenarios, not source line or branch coverage. Successful HA subscription/event flows, other integration protocols, OTA rollback and physical resource margins are not covered.
 

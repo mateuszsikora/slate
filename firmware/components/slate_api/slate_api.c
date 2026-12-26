@@ -67,6 +67,14 @@ static root_page_t s_roots[SLATE_API_ROOT_EDITOR + 1];
 #define REFUSED_BODY_MAX 1024
 #define REFUSED_BODY_BUDGET_US (1000 * 1000)
 
+/* How long slate_api_recv_body() waits for a whole body. A body up to
+ * REFUSED_BODY_MAX is one of the small JSON documents, and two of them, a PIN
+ * and a setup AP's Wi-Fi form, are read before any credential is checked; the
+ * larger one is the dashboard document, which needs a session and has to get
+ * through a weak link. Why these values: docs/decisions/architecture.md. */
+#define SMALL_BODY_BUDGET_US (5 * 1000 * 1000)
+#define LARGE_BODY_BUDGET_US (30 * 1000 * 1000)
+
 static unsigned s_pin_failures;
 static int64_t s_pin_block_until_us;
 
@@ -101,6 +109,29 @@ esp_err_t slate_api_send_error(httpd_req_t *req, const char *status, const char 
 }
 
 /*
+ * One read of a request's body that returns by `deadline`, an esp_timer time:
+ * the socket's receive timeout becomes what is left of it. The caller restores
+ * the timeout it found. HTTPD_SOCK_ERR_TIMEOUT once the deadline has passed.
+ */
+static int recv_before(httpd_req_t *req, int fd, int64_t deadline, char *buffer,
+                       size_t len)
+{
+    /* lwIP counts this timeout in milliseconds and reads zero as forever. */
+    int64_t left_ms = (deadline - esp_timer_get_time()) / 1000;
+    if (left_ms <= 0) {
+        return HTTPD_SOCK_ERR_TIMEOUT;
+    }
+    struct timeval left = {
+        .tv_sec = left_ms / 1000,
+        .tv_usec = (left_ms % 1000) * 1000,
+    };
+    if (setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &left, sizeof(left)) != 0) {
+        return HTTPD_SOCK_ERR_FAIL;
+    }
+    return httpd_req_recv(req, buffer, len);
+}
+
+/*
  * Read and discard what is left of a refused request's body, within bounds.
  *
  * lwIP answers a close with unread received bytes with a RST and drops
@@ -126,20 +157,7 @@ static void discard_small_body(httpd_req_t *req)
 
     char discarded[64];
     const int64_t deadline = esp_timer_get_time() + REFUSED_BODY_BUDGET_US;
-    for (;;) {
-        /* lwIP counts this timeout in milliseconds and reads zero as forever. */
-        int64_t left_ms = (deadline - esp_timer_get_time()) / 1000;
-        if (left_ms <= 0) {
-            break;
-        }
-        struct timeval left = {
-            .tv_sec = left_ms / 1000,
-            .tv_usec = (left_ms % 1000) * 1000,
-        };
-        if (setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &left, sizeof(left)) != 0 ||
-            httpd_req_recv(req, discarded, sizeof(discarded)) <= 0) {
-            break;
-        }
+    while (recv_before(req, fd, deadline, discarded, sizeof(discarded)) > 0) {
     }
     /* The body may have carried a PIN or a token. */
     explicit_bzero(discarded, sizeof(discarded));
@@ -147,6 +165,47 @@ static void discard_small_body(httpd_req_t *req)
     /* A refusal sent from an asynchronous handler does not close the socket,
      * so the next request on it must find the server's own timeout. */
     setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &configured, sizeof(configured));
+}
+
+/*
+ * The one loop every handler that reads its own body uses. A limit per read,
+ * which is all esp_http_server has, lets a client that sends a byte every few
+ * seconds hold the one HTTP task until the declared length has arrived; two of
+ * the routes that read a body, POST /session with a PIN set and POST /wifi on
+ * the setup AP, answer anyone who can connect.
+ */
+esp_err_t slate_api_recv_body(httpd_req_t *req, char *buffer, size_t size)
+{
+    if (req->content_len > size) {
+        return ESP_ERR_INVALID_SIZE;
+    }
+
+    int fd = httpd_req_to_sockfd(req);
+    struct timeval configured;
+    socklen_t len = sizeof(configured);
+    if (fd < 0 || getsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &configured, &len) != 0) {
+        return ESP_FAIL;
+    }
+
+    const int64_t deadline = esp_timer_get_time() + (req->content_len <= REFUSED_BODY_MAX
+                                                         ? SMALL_BODY_BUDGET_US
+                                                         : LARGE_BODY_BUDGET_US);
+    esp_err_t result = ESP_OK;
+    size_t received = 0;
+    while (received < req->content_len) {
+        int chunk = recv_before(req, fd, deadline, buffer + received,
+                                req->content_len - received);
+        if (chunk <= 0) {
+            result = chunk == HTTPD_SOCK_ERR_TIMEOUT ? ESP_ERR_TIMEOUT : ESP_FAIL;
+            break;
+        }
+        received += (size_t) chunk;
+    }
+
+    /* POST /ha and POST /tuya hand this socket to an asynchronous handler, and
+     * any route may serve the next request on it. */
+    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &configured, sizeof(configured));
+    return result;
 }
 
 /*
@@ -958,14 +1017,9 @@ static esp_err_t session_handler(httpd_req_t *req)
     bool parsed = !pin_required;
 
     if (pin_required && req->content_len > 0 && req->content_len < sizeof(body)) {
-        size_t received = 0;
-        while (received < req->content_len) {
-            int chunk = httpd_req_recv(req, body + received, req->content_len - received);
-            if (chunk <= 0) {
-                explicit_bzero(body, sizeof(body));
-                return slate_api_refuse_and_close(req, "400 Bad Request", "truncated");
-            }
-            received += (size_t) chunk;
+        if (slate_api_recv_body(req, body, sizeof(body) - 1) != ESP_OK) {
+            explicit_bzero(body, sizeof(body));
+            return slate_api_refuse_and_close(req, "400 Bad Request", "truncated");
         }
 
         cJSON *root = cJSON_Parse(body);

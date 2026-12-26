@@ -52,14 +52,10 @@ static esp_err_t read_mode(httpd_req_t *req, slate_ws_mode_t *out, bool *accepte
     }
 
     char body[MODE_BODY_MAX + 1];
-    size_t received = 0;
-    while (received < req->content_len) {
-        int chunk = httpd_req_recv(req, body + received, req->content_len - received);
-        if (chunk <= 0) {
-            return slate_api_refuse(req, "400 Bad Request", "invalid_json");
-        }
-        received += (size_t) chunk;
+    if (slate_api_recv_body(req, body, MODE_BODY_MAX) != ESP_OK) {
+        return slate_api_refuse(req, "400 Bad Request", "invalid_json");
     }
+    const size_t received = req->content_len;
     body[received] = '\0';
 
     const char *end = NULL;
