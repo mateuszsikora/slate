@@ -197,6 +197,10 @@ esp_err_t slate_api_recv_body(httpd_req_t *req, char *buffer, size_t size)
                                 req->content_len - received);
         if (chunk <= 0) {
             result = chunk == HTTPD_SOCK_ERR_TIMEOUT ? ESP_ERR_TIMEOUT : ESP_FAIL;
+            /* The part that arrived may hold a PIN, a passphrase or a token,
+             * and a caller refusing the body returns without its own wipe;
+             * §12 keeps a stack clear of them for §11.3's core dump. */
+            explicit_bzero(buffer, received);
             break;
         }
         received += (size_t) chunk;

@@ -217,7 +217,9 @@ esp_err_t slate_api_refuse_and_close(httpd_req_t *req, const char *status,
  *
  * Returns ESP_OK once the whole body is in `buffer`; ESP_ERR_TIMEOUT when the
  * limit passed first; ESP_ERR_INVALID_SIZE when the body would not fit, with
- * nothing read; ESP_FAIL when the connection ended or a read failed. A refusal
+ * nothing read; ESP_FAIL when the connection ended or a read failed. After a
+ * timeout or a failed read, the bytes that did arrive are zeroed with
+ * explicit_bzero(), since they may hold a PIN, a passphrase or a token. A refusal
  * sent after a failure through slate_api_refuse() reads what is left of a body
  * of up to 1024 bytes for up to one second more.
  */
