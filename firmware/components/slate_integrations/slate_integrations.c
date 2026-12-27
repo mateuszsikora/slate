@@ -30,16 +30,10 @@ static esp_err_t read_body(httpd_req_t *req, char *out, size_t out_size)
         return ESP_ERR_INVALID_SIZE;
     }
 
-    size_t received = 0;
-    while (received < (size_t) req->content_len) {
-        int got = httpd_req_recv(req, out + received,
-                                 (size_t) req->content_len - received);
-        if (got <= 0) {
-            return ESP_FAIL;
-        }
-        received += (size_t) got;
+    if (slate_api_recv_body(req, out, out_size - 1) != ESP_OK) {
+        return ESP_FAIL;
     }
-    out[received] = '\0';
+    out[req->content_len] = '\0';
     return ESP_OK;
 }
 

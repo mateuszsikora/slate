@@ -75,7 +75,8 @@ firmware.
 Failures are `{"error": "<stable code>"}` with a matching status. Codes are the
 contract; the panel returns no presentation text. The ones an endpoint that
 takes a body uses for the body itself are `empty_body`, `truncated` (the body
-stopped before its stated length), `invalid_json`, `too_large` (413) and
+stopped before its stated length, or had not all arrived within
+[its time limit](#refusing-a-request-that-has-a-body)), `invalid_json`, `too_large` (413) and
 `out_of_memory` (500). Not every endpoint tells them all apart:
 `POST /integration-keys` answers an empty or cut-short body with
 `invalid_json`; `PUT /config`, `POST /config/validate` and `POST /mode`
@@ -110,15 +111,32 @@ The panel answers HTTP from one task, so no other request is answered while it
 waits for a body. The limits above bound that wait only for a body that is being
 discarded after a refusal. Two other waits have their own:
 
-- **A body the endpoint reads itself** has 5 seconds for each read, not for the
-  whole body, so a client that keeps sending a few bytes at a time holds the
-  panel until the declared length has arrived. `POST /ota/upload` is the
-  exception: it gives up after 30 seconds without data, or 5 minutes in all.
+- **A body the endpoint reads itself** has one time limit for the whole body,
+  however the client splits it, counted from when the endpoint starts reading:
+  5 seconds for a declared `Content-Length` of up to 1024 bytes, and 30 seconds
+  above that, which only `PUT /config` and `POST /config/validate` accept. A
+  body that has not all arrived by then gets the endpoint's answer to a
+  cut-short body, `truncated` or, on the endpoints listed under
+  [Errors](#errors), `invalid_json`. Up to 1024 bytes that refusal is followed
+  by the second of discarding described above, so a client that keeps sending a
+  few bytes at a time holds the panel for at most 6 seconds after its first
+  body byte. Above 1024 bytes the panel answers at 30 seconds and closes
+  without discarding anything, so bytes that arrive in between can cut that
+  answer short, as for any larger body. A pause between two parts of a body may
+  be as long as the limit has left.
+  `POST /ota/upload` is the exception: it gives up after 30 seconds without
+  data, or 5 minutes in all.
 - **A body that never starts** gets `408 Request Timeout`, as `text/html`, after
-  5 seconds: ESP-IDF's server calls no endpoint before the first byte.
+  5 seconds: ESP-IDF's server calls no endpoint before the first byte. A client
+  that sends its first body byte just inside those 5 seconds and then keeps
+  sending slowly therefore holds the panel for up to 11 seconds with a body of
+  up to 1024 bytes, and 35 seconds with a larger one, counted from the end of
+  the request's headers.
 
 Why the limits on a refused body are where they are:
 [the decision](decisions/architecture.md#a-small-refused-body-is-read-before-the-connection-closes).
+Why a body the endpoint reads has these two limits:
+[the decision](decisions/architecture.md#a-body-is-read-within-one-time-limit-for-the-whole-of-it).
 
 ## Endpoints
 

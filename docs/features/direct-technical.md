@@ -27,7 +27,7 @@ Steps 4 to 6 are attempted even when an earlier one fails. The function returns 
 
 `state_handler` runs on the HTTP server task after `slate_api` has checked the bearer token:
 
-1. `read_body` reads the whole body into a 768-byte stack buffer (`BODY_MAX`). It refuses a zero `content_len` as `empty_body`, a `content_len` of 768 or more as `too_large`, and a receive that ends early as `truncated`.
+1. `read_body` reads the whole body into a 768-byte stack buffer (`BODY_MAX`). It refuses a zero `content_len` as `empty_body`, a `content_len` of 768 or more as `too_large`, and a receive that ends early as `truncated`. It reads through `slate_api_recv_body()`, which gives the whole body 5 s, [its time limit](../API.md#refusing-a-request-that-has-a-body), and restores the socket's receive timeout afterwards.
 2. `cJSON_Parse` must yield an object, otherwise the request fails with `invalid_json`.
 3. `parse_snapshot` fills a `slate_snapshot_t`, and any failure becomes `400 invalid_state`. A `provider` field in the body is never read: the provider id passed on is always `SLATE_DIRECT_PROVIDER_ID`. The parser's tolerances:
    - A string or number field set to `null` counts as absent.
@@ -142,7 +142,7 @@ The External API keys themselves (four at most, stored as SHA-256 digests) belon
 | `401 unauthorized` | no bearer header, or one that matches neither the device credential nor an External API key (`slate_api`) |
 | `400 empty_body` | `content_len` is 0 |
 | `413 too_large` | `content_len` is 768 or more |
-| `400 truncated` | `httpd_req_recv` returned 0 or less before the declared length arrived |
+| `400 truncated` | `slate_api_recv_body()` failed: the connection ended, or the declared length had not arrived 5 s after reading started |
 | `400 invalid_json` | the body is not a JSON object |
 | `400 invalid_state` | `parse_snapshot` failed, or `slate_state_publish` returned `ESP_ERR_INVALID_ARG` (an out-of-range value, an empty sensor text, a non-finite number, a range that cannot be drawn, a resource id longer than 63) |
 | `404 resource_not_bound` | the active configuration does not bind `direct` to that id |
